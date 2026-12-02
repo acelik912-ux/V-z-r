@@ -1,0 +1,22 @@
+name: Üçüncü taraf dosyalarını getir (three.js)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: onizleme
+      - run: |
+          mkdir -p assets/bozi
+          curl -sSL -o assets/bozi/three.min.js https://cdn.jsdelivr.net/npm/three@0.150.1/build/three.min.js
+          curl -sSL -o assets/bozi/THREE_LICENSE.txt https://cdn.jsdelivr.net/npm/three@0.150.1/LICENSE
+          ls -la assets/bozi
+          git config user.name ci && git config user.email ci@example.com
+          git add assets/bozi && git commit -m "three.js 0.150.1 (MIT)" && git push
