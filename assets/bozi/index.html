@@ -21,8 +21,24 @@
     pointer-events: none; opacity: .9; }
   .btn { position: fixed; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px;
     box-shadow: 0 4px 8px rgba(0,0,0,.35); border: 4px solid rgba(255,255,255,.85); }
-  #jump { right: 26px; bottom: 26px; width: 96px; height: 96px; background: #ffb300; }
-  #act { right: 136px; bottom: 40px; width: 74px; height: 74px; background: #43a047; display: none; font-size: 34px; }
+  .btn { font-weight: 900; color: #fff; text-shadow: 0 2px 2px rgba(0,0,0,.35); transition: transform .08s; }
+  .btn.down { transform: scale(.88); }
+  .btn small { position: absolute; top: -6px; left: -6px; width: 30px; height: 30px; border-radius: 50%; background: #fff;
+    color: #333; font-size: 18px; display: flex; align-items: center; justify-content: center; text-shadow: none; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+  #btnA { right: 26px; bottom: 30px; width: 100px; height: 100px; background: #43a047; font-size: 46px; }
+  #btnB { right: 142px; bottom: 64px; width: 82px; height: 82px; background: #e53935; font-size: 36px; }
+  #btnB.talk { background: #fb8c00; animation: pulse 1s infinite; }
+  @keyframes pulse { 50% { transform: scale(1.08); } }
+  #menuBtn { position: fixed; left: 70px; top: 10px; width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,.9);
+    display: flex; align-items: center; justify-content: center; font-size: 26px; box-shadow: 0 2px 4px rgba(0,0,0,.3); }
+  #region { position: fixed; left: 128px; top: 18px; color: #fff; font-weight: 900; font-size: 18px; text-shadow: 0 1px 3px #000; pointer-events: none; }
+  #menu { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; }
+  #menu .card { background: #fff8e1; border-radius: 24px; padding: 12px 14px; width: min(760px, 90vw); max-height: 88vh; overflow: auto; }
+  #menu h3 { margin: 4px 0 8px; font-size: 20px; }
+  #chars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hat.locked { opacity: .55; }
+  #quests .q { background: #fff; border-radius: 12px; padding: 6px 10px; margin: 5px 0; font-weight: 700; font-size: 16px; }
+  #quests .q.done { background: #e8f5e9; color: #2e7d32; }
   #bubble { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(560px, 62vw); background: #fff;
     border-radius: 20px; padding: 12px 16px; font-size: 19px; font-weight: 700; box-shadow: 0 4px 10px rgba(0,0,0,.35);
     display: none; pointer-events: auto; }
@@ -45,16 +61,23 @@
 <div id="hud">
   <div class="pill" id="hearts">❤️❤️❤️</div>
   <div class="pill">🪙 <span id="coins">0</span></div>
-  <div class="pill">🍯 <span id="honey">0</span>/6</div>
+  <div class="pill">🍯 <span id="honey">0</span></div>
 </div>
 <div id="stick"><div id="knob"></div></div>
-<div id="hint">👈 Ekrana basılı tut ve kaydır: yürü</div>
-<div class="btn" id="act">💬</div>
-<div class="btn" id="jump">⬆️</div>
+<div id="hint">👈 Ekrana basılı tut ve kaydır: yürü · A: zıpla · B: yuvarlan / konuş</div>
+<div id="menuBtn">☰</div>
+<div id="region"></div>
+<div class="btn" id="btnB"><small>B</small><span id="bIcon">💨</span></div>
+<div class="btn" id="btnA"><small>A</small>⬆</div>
 <div id="bubble"></div>
 <div id="toast"></div>
 <div id="shop"><div class="card"><h3>🦊 Fındık'ın Şapka Dükkânı</h3><div id="hats"></div>
   <div style="text-align:center;margin-top:10px"><span class="pill" id="shopClose" style="display:inline-flex">Kapat ✖</span></div></div></div>
+<div id="menu"><div class="card">
+  <h3>🎮 Karakterini seç</h3><div id="chars"></div>
+  <h3>📜 Görevler</h3><div id="quests"></div>
+  <div style="text-align:center;margin-top:8px"><span class="pill" id="menuClose" style="display:inline-flex">Kapat ✖</span></div>
+</div></div>
 <div id="fade"></div>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
