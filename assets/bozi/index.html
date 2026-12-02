@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Bozi'nin Macerası</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0ff; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent;
+    font-family: "Roboto", "Noto Sans", sans-serif; }
+  canvas { display: block; }
+  #hud { position: fixed; top: 10px; right: 14px; display: flex; gap: 8px; pointer-events: none; }
+  .pill { background: rgba(255,255,255,.88); border-radius: 18px; padding: 5px 12px; font-weight: 900; font-size: 20px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.25); display: flex; align-items: center; gap: 4px; }
+  #stick { position: fixed; width: 130px; height: 130px; margin: -65px 0 0 -65px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.18), rgba(255,255,255,.35)); border: 3px solid rgba(255,255,255,.7);
+    display: none; pointer-events: none; }
+  #knob { position: absolute; left: 50%; top: 50%; width: 60px; height: 60px; margin: -30px 0 0 -30px; border-radius: 50%;
+    background: rgba(255,255,255,.92); box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  #hint { position: fixed; left: 24px; bottom: 24px; color: #fff; font-weight: 800; font-size: 17px; text-shadow: 0 1px 3px #000;
+    pointer-events: none; opacity: .9; }
+  .btn { position: fixed; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 40px;
+    box-shadow: 0 4px 8px rgba(0,0,0,.35); border: 4px solid rgba(255,255,255,.85); }
+  #jump { right: 26px; bottom: 26px; width: 96px; height: 96px; background: #ffb300; }
+  #act { right: 136px; bottom: 40px; width: 74px; height: 74px; background: #43a047; display: none; font-size: 34px; }
+  #bubble { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(560px, 62vw); background: #fff;
+    border-radius: 20px; padding: 12px 16px; font-size: 19px; font-weight: 700; box-shadow: 0 4px 10px rgba(0,0,0,.35);
+    display: none; pointer-events: auto; }
+  #bubble b { color: #c62828; display: block; font-size: 16px; margin-bottom: 2px; }
+  #bubble small { display: block; color: #777; font-size: 13px; margin-top: 6px; }
+  #shop { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; }
+  #shop .card { background: #fff8e1; border-radius: 24px; padding: 14px; width: min(640px, 86vw); }
+  #shop h3 { margin: 0 0 10px; font-size: 22px; }
+  #hats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .hat { background: #fff; border-radius: 16px; padding: 8px 4px; text-align: center; font-weight: 800; font-size: 14px;
+    box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+  .hat .e { font-size: 34px; }
+  .hat.on { outline: 4px solid #ffb300; }
+  #toast { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); background: rgba(0,0,0,.6); color: #fff;
+    border-radius: 16px; padding: 6px 14px; font-weight: 800; font-size: 18px; display: none; pointer-events: none; }
+  #fade { position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .3s; }
+</style>
+</head>
+<body>
+<div id="hud">
+  <div class="pill" id="hearts">❤️❤️❤️</div>
+  <div class="pill">🪙 <span id="coins">0</span></div>
+  <div class="pill">🍯 <span id="honey">0</span>/6</div>
+</div>
+<div id="stick"><div id="knob"></div></div>
+<div id="hint">👈 Ekrana basılı tut ve kaydır: yürü</div>
+<div class="btn" id="act">💬</div>
+<div class="btn" id="jump">⬆️</div>
+<div id="bubble"></div>
+<div id="toast"></div>
+<div id="shop"><div class="card"><h3>🦊 Fındık'ın Şapka Dükkânı</h3><div id="hats"></div>
+  <div style="text-align:center;margin-top:10px"><span class="pill" id="shopClose" style="display:inline-flex">Kapat ✖</span></div></div></div>
+<div id="fade"></div>
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

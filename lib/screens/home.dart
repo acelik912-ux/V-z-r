@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../art.dart';
 import '../car3d/car_view.dart';
 import '../games/blok.dart';
+import '../games/bozi.dart';
 import '../games/registry.dart';
 import '../sfx.dart';
 import '../state.dart';
@@ -125,6 +126,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 _tasksBanner(),
+                _boziBanner(),
                 Expanded(
                   flex: 9,
                   child: GridView.count(
@@ -176,6 +178,40 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+
+  /// Büyük macera: Bozi'nin Macerası (3D, yatay oynanır)
+  Widget _boziBanner() => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+        child: Bouncy(
+          onTap: () => _go(const BoziScreen(), "Bozi'nin Macerası"),
+          child: Container(
+            height: 64,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF8D5A2B), Color(0xFFFFB300)]),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 3))],
+            ),
+            child: const Row(children: [
+              SizedBox(width: 12),
+              Text('🐻', style: TextStyle(fontSize: 40)),
+              SizedBox(width: 10),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text("Bozi'nin Macerası",
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: Colors.white, shadows: [
+                        Shadow(color: Colors.black45, offset: Offset(1, 2), blurRadius: 3),
+                      ])),
+                ),
+              ),
+              Text('🍯', style: TextStyle(fontSize: 30)),
+              SizedBox(width: 14),
+            ]),
+          ),
+        ),
+      );
 
   Widget _tasksBanner() {
     final tasks = todayTasks();

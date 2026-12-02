@@ -282,7 +282,7 @@ class _SpellDialogState extends State<SpellDialog> {
   Widget build(BuildContext context) => Dialog(
         backgroundColor: const Color(0xFFFFF8E1),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),

@@ -71,6 +71,7 @@ class GameState extends ChangeNotifier with WidgetsBindingObserver {
   String surpriseDay = '';
   String trail = ''; // Blok Şehri renkli iz
   String blockFriends = ''; // Blok Şehri arkadaşları
+  String bozi = ''; // Bozi'nin Macerası kaydı
   Set<String> treasures = {}; // bulunan değerli taşlar ve miras eşyaları // akşam masalında söz verilen sürpriz yumurta
   DateTime? windDownAt; // süre bitmeden 3 dk önce
 
@@ -596,6 +597,7 @@ class GameState extends ChangeNotifier with WidgetsBindingObserver {
         'surpriseDay': surpriseDay,
         'trail': trail,
         'blockFriends': blockFriends,
+        'bozi': bozi,
         'treasures': treasures.toList(),
       };
 
@@ -679,6 +681,7 @@ class GameState extends ChangeNotifier with WidgetsBindingObserver {
     surpriseDay = j['surpriseDay'] as String? ?? '';
     trail = j['trail'] as String? ?? '';
     blockFriends = j['blockFriends'] as String? ?? '';
+    bozi = j['bozi'] as String? ?? '';
     treasures = ((j['treasures'] as List?) ?? const []).map((e) => e.toString()).toSet();
     final mj = j['mined'];
     if (mj is Map) mined = mj.map((k, v) => MapEntry(k.toString(), (v as num).toInt()));
