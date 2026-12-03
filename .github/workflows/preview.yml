@@ -35,7 +35,7 @@ jobs:
       - name: Bozi'nin Macerası (3D) görüntüleri
         continue-on-error: true
         run: |
-          for s in genel stick zipzip kartal ikili arka sapka itfaiye scooter yuzme peri balon menu; do
+          for s in genel zipzip kartal itfaiye scooter us garaj gorev yildirim jet pist ucus savas menu2; do
             timeout 120 google-chrome --headless=new --no-sandbox --use-angle=swiftshader --enable-unsafe-swiftshader --hide-scrollbars \
               --window-size=915,412 --virtual-time-budget=6000 --screenshot=previews/bozi_$s.png "file://$PWD/assets/bozi/index.html?preview=1&shot=$s" > /dev/null 2>&1 || true
           done
