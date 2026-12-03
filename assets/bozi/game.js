@@ -1,5 +1,5 @@
 // Bozi'nin Macerası — açık dünya, alçak çokgenli 3D macera (WebGL, three.js)
-// Bölgeler: Kayısı Vadisi, Peribacaları. Oynanabilir karakterler: Bozi (ayı), Pırıl (robot), Tosun (traktör robot).
+// Bölgeler: Kayısı Vadisi, Peribacaları. Oynanabilir karakterler: Bozi (ayı), Zıpzıp (scooter olan robot), Kartal (itfaiye aracı olan kurtarma robotu).
 'use strict';
 
 // ================= Flutter ile konuşma =================
@@ -245,97 +245,333 @@ function bearModel(body = 0x9a6a3f, belly = 0xe8c49a) {
   g.userData = { head, limbs, hatY: .42, headY: 1.65 };
   return shadowy(g);
 }
-// Pırıl: küçük, yuvarlak, nane yeşili robot; yüzü ekran, gözleri ışıl ışıl
-function pirilModel(bodyColor = 0x3fcfb0) {
-  const g = new THREE.Group();
-  const mint = soft(bodyColor, { roughness: .35, metalness: .15 }), white = soft(0xf7fbff, { roughness: .3 }), grey = soft(0x8a96a3, { roughness: .4, metalness: .4 });
-  const orange = soft(0xff8a3d, { roughness: .4 });
-  const body = mesh(new THREE.CapsuleGeometry(0.45, 0.35, 6, 16), mint, 0, .85, 0); body.scale.z = .85; g.add(body);
-  g.add(mesh(new THREE.CircleGeometry(.24, 20), white, 0, .9, .39));
-  g.add(mesh(new THREE.CircleGeometry(.08, 16), new THREE.MeshBasicMaterial({ color: 0xff5f7a }), 0, .92, .4));
-  const head = new THREE.Group(); head.position.y = 1.62; g.add(head);
-  head.add(mesh(new THREE.BoxGeometry(0.95, 0.78, 0.8), white));
-  head.add(mesh(new THREE.PlaneGeometry(.78, .56), new THREE.MeshBasicMaterial({ color: 0x1d2a3a }), 0, 0, .405));
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0x7ff6ff });
-  for (const sx of [-1, 1]) { const e = mesh(new THREE.CircleGeometry(.1, 16), eyeM, sx * .18, .05, .41); e.scale.y = 1.35; head.add(e); }
-  const smile = mesh(new THREE.TorusGeometry(.1, .022, 6, 14, Math.PI), eyeM, 0, -.13, .41); smile.rotation.z = Math.PI; head.add(smile);
-  head.add(mesh(new THREE.CylinderGeometry(.025, .025, .35, 6), grey, 0, .55, 0));
-  const star = mesh(new THREE.OctahedronGeometry(.11), new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffc400, emissiveIntensity: .8 }), 0, .78, 0); head.add(star);
-  for (const sx of [-1, 1]) { const ear = mesh(new THREE.CylinderGeometry(.12, .12, .1, 12), orange, sx * .52, 0, 0); ear.rotation.z = Math.PI / 2; head.add(ear); }
-  const limbs = {};
-  for (const [k, sx, y, len] of [['la', -1, 1.05, .38], ['ra', 1, 1.05, .38], ['ll', -1, .45, .28], ['rl', 1, .45, .28]]) {
-    const pivot = new THREE.Group(); pivot.position.set(sx * (k[1] === 'a' ? 0.55 : 0.22), y, 0);
-    pivot.add(mesh(new THREE.CylinderGeometry(.06, .06, len, 8), grey, 0, -len / 2, 0));
-    const end = mesh(new THREE.SphereGeometry(k[1] === 'a' ? .14 : .17, 12, 10), orange, 0, -len - .04, k[1] === 'l' ? .05 : 0);
-    if (k[1] === 'l') end.scale.set(1, .6, 1.4);
-    pivot.add(end); g.add(pivot); limbs[k] = pivot;
+// ---------- oyuncak görünümü: yuvarlatılmış kutu, yay, yıldız, yumuşak yansıma ----------
+function rbox(w, h, d, r, seg = 4) {
+  r = Math.min(r, w / 2, h / 2, d / 2) * .999;
+  const n = seg * 2 + 1, g = new THREE.BoxGeometry(1, 1, 1, n, n, n);
+  const P = g.attributes.position, N = g.attributes.normal, half = [w / 2, h / 2, d / 2];
+  const p = new THREE.Vector3(), c = new THREE.Vector3(), nn = new THREE.Vector3(), q = [0, 0, 0];
+  for (let i = 0; i < P.count; i++) {
+    const t = [P.getX(i), P.getY(i), P.getZ(i)];
+    for (let k = 0; k < 3; k++) {
+      const s = Math.abs(t[k]) * 2, inner = half[k] - r;
+      q[k] = Math.sign(t[k]) * (s <= .5 ? s / .5 * inner : inner + (s - .5) / .5 * r);
+    }
+    p.set(q[0], q[1], q[2]);
+    c.set(Math.max(r - half[0], Math.min(half[0] - r, p.x)), Math.max(r - half[1], Math.min(half[1] - r, p.y)), Math.max(r - half[2], Math.min(half[2] - r, p.z)));
+    nn.subVectors(p, c).normalize();
+    p.copy(c).addScaledVector(nn, r);
+    P.setXYZ(i, p.x, p.y, p.z); N.setXYZ(i, nn.x, nn.y, nn.z);
   }
-  g.userData = { head, limbs, hatY: .4, headY: 1.62, star };
+  return g;
+}
+class Coil extends THREE.Curve {
+  constructor(r, h, turns) { super(); this.r = r; this.h = h; this.turns = turns; }
+  getPoint(t, o = new THREE.Vector3()) { const a = t * Math.PI * 2 * this.turns; return o.set(Math.cos(a) * this.r, -t * this.h, Math.sin(a) * this.r); }
+}
+function coil(r, h, turns, tube, m) { return new THREE.Mesh(new THREE.TubeGeometry(new Coil(r, h, turns), turns * 16, tube, 7), m); }
+function starGeo(R, r, depth) {
+  const s = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R;
+    if (i) s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); else s.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+  }
+  const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: depth * .7, bevelSize: R * .14, bevelSegments: 3 });
+  g.center(); return g;
+}
+// karakterler için stüdyo ışığı yansıması (parlak oyuncak plastiği gibi)
+let toyEnvTex;
+function toyEnv() {
+  if (toyEnvTex !== undefined) return toyEnvTex;
+  toyEnvTex = null;
+  try {
+    const es = new THREE.Scene(), geo = new THREE.SphereGeometry(10, 32, 16), P = geo.attributes.position, cols = [];
+    const top = new THREE.Color(0xbfe3ff), mid = new THREE.Color(0xfff8ee), bot = new THREE.Color(0x7d8f63), c = new THREE.Color();
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i) / 10; (y > 0 ? c.copy(mid).lerp(top, y) : c.copy(mid).lerp(bot, Math.min(1, -y * 1.6))); cols.push(c.r, c.g, c.b); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    es.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.BackSide, vertexColors: true })));
+    for (const [x, y, z, w, h, k] of [[5, 6, 6, 7, 5, 3.2], [-7, 3, 2, 4, 6, 1.4], [0, 2, -8, 8, 3, 1.1]]) {
+      const m = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide }); m.color.multiplyScalar(k);
+      const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); l.position.set(x, y, z); l.lookAt(0, 0, 0); es.add(l);
+    }
+    const pm = new THREE.PMREMGenerator(renderer);
+    toyEnvTex = pm.fromScene(es, 0.03).texture; pm.dispose();
+  } catch (e) { toyEnvTex = null; }
+  return toyEnvTex;
+}
+function toy(color, o = {}, env = .75) {
+  const m = new THREE.MeshStandardMaterial(Object.assign({ color, roughness: .36, metalness: 0 }, o));
+  const e = toyEnv(); if (e) { m.envMap = e; m.envMapIntensity = env; }
+  return m;
+}
+
+// Zıpzıp: küçük, yuvarlak, gök mavisi-krem yardımcı robot. Yüzü ekran, bacakları yay. B ile scooter olur.
+function zipzipModel(c = {}) {
+  const g = new THREE.Group();
+  const blue = toy(c.body ?? 0x6cc4ec), cream = toy(c.cream ?? 0xf3ecdc, { roughness: .42 }), yel = toy(c.pad ?? 0xf6c42e, { roughness: .38 });
+  const steel = toy(0xc3c9d0, { metalness: .85, roughness: .28 }, 1);
+  const screenM = toy(0x0b1530, { roughness: .1 }, 1.1);
+  const glow = new THREE.MeshBasicMaterial({ color: c.eyes ?? 0x47f3ff });
+  const bulb = new THREE.MeshStandardMaterial({ color: 0xffe36b, emissive: 0xffc928, emissiveIntensity: 1.1, roughness: .3 });
+  // gövde: yumurta; üstü mavi, altı krem; yanlarda sarı yastıklar
+  const body = mesh(new THREE.SphereGeometry(.38, 32, 22), blue, 0, .9, 0); body.scale.set(1, 1.02, .92); g.add(body);
+  const belly = mesh(new THREE.SphereGeometry(.386, 32, 22, 0, Math.PI * 2, 1.72, Math.PI - 1.72), cream, 0, .9, 0); belly.scale.copy(body.scale); g.add(belly);
+  for (const sx of [-1, 1]) { const p = mesh(rbox(.11, .16, .26, .05), yel, sx * .35, .84, .02); p.rotation.z = sx * .2; g.add(p); }
+  const bp = mesh(rbox(.34, .13, .1, .05), yel, 0, .86, -.325); bp.rotation.x = .25; g.add(bp);
+  const star = mesh(starGeo(.085, .04, .03), bulb, 0, 1.04, .345); star.rotation.x = -.33; g.add(star);
+  g.add(mesh(new THREE.CylinderGeometry(.17, .19, .12, 24), cream, 0, 1.3, 0));
+  // kafa: büyük yuvarlak, önde krem çerçeveli ekran yüz
+  const head = new THREE.Group(); head.position.y = 1.72; g.add(head);
+  const hs = mesh(new THREE.SphereGeometry(.48, 36, 26), blue); hs.scale.set(1, .9, .94); head.add(hs);
+  const back = mesh(new THREE.SphereGeometry(.485, 24, 16, Math.PI * 1.5 - .5, 1.0, .28, .85), cream); back.scale.copy(hs.scale); head.add(back);
+  head.add(mesh(rbox(.8, .64, .3, .17), cream, 0, -.02, .31));
+  head.add(mesh(rbox(.7, .55, .3, .15), screenM, 0, -.02, .34));
+  for (const sx of [-1, 1]) { const e = mesh(new THREE.RingGeometry(.042, .082, 32), glow, sx * .15, .03, .492); e.scale.y = 1.12; head.add(e); }
+  const smile = mesh(new THREE.TorusGeometry(.075, .017, 8, 24, Math.PI), glow, 0, -.11, .492); smile.rotation.z = Math.PI; head.add(smile);
+  const shine = mesh(new THREE.CircleGeometry(.06, 18), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .22 }), .21, .15, .493); shine.scale.set(1.5, .6, 1); shine.rotation.z = .5; head.add(shine);
+  for (const sx of [-1, 1]) {
+    const ear = mesh(new THREE.CylinderGeometry(.13, .14, .12, 28), blue, sx * .46, -.02, 0); ear.rotation.z = Math.PI / 2; head.add(ear);
+    const cap = mesh(new THREE.CylinderGeometry(.095, .095, .05, 28), cream, sx * .525, -.02, 0); cap.rotation.z = Math.PI / 2; head.add(cap);
+  }
+  // yaylı anten, ucunda parlayan top
+  const top = new THREE.Group(); top.position.y = .41; head.add(top);
+  top.add(mesh(new THREE.CylinderGeometry(.07, .09, .07, 20), blue));
+  const ac = coil(.035, .18, 5, .012, steel); ac.position.y = .21; top.add(ac);
+  top.add(mesh(new THREE.SphereGeometry(.075, 20, 14), bulb, 0, .28, 0));
+  // kollar: omuz topu, yay, kalın ön kol (sarı yastıklı), krem eldiven
+  const limbs = {};
+  for (const [k, sx] of [['la', -1], ['ra', 1]]) {
+    const pv = new THREE.Group(); pv.position.set(sx * .37, 1.1, 0);
+    pv.add(mesh(new THREE.SphereGeometry(.09, 18, 12), blue));
+    const sc = coil(.045, .16, 4, .013, steel); sc.position.y = -.05; pv.add(sc);
+    pv.add(mesh(rbox(.19, .27, .2, .085), blue, 0, -.33, 0));
+    pv.add(mesh(rbox(.06, .17, .14, .03), yel, sx * .1, -.33, 0));
+    const hand = mesh(new THREE.SphereGeometry(.078, 16, 12), cream, 0, -.5, .01); hand.scale.set(1.1, .9, 1); pv.add(hand);
+    const th = mesh(new THREE.CapsuleGeometry(.026, .05, 4, 10), cream, -sx * .06, -.47, .05); th.rotation.z = sx * .6; pv.add(th);
+    g.add(pv); limbs[k] = pv;
+  }
+  // bacaklar: mavi bağlantı, yay, krem burunlu yuvarlak ayak
+  for (const [k, sx] of [['ll', -1], ['rl', 1]]) {
+    const pv = new THREE.Group(); pv.position.set(sx * .17, .5, 0);
+    pv.add(mesh(new THREE.SphereGeometry(.075, 16, 12), blue));
+    const lc = coil(.055, .22, 5, .016, steel); lc.position.y = -.02; pv.add(lc);
+    const foot = new THREE.Group(); foot.position.set(0, -.37, .03); pv.add(foot);
+    foot.add(mesh(rbox(.25, .2, .32, .1), blue, 0, .03, 0));
+    foot.add(mesh(rbox(.27, .09, .36, .045), cream, 0, -.08, .02));
+    foot.add(mesh(rbox(.24, .12, .12, .06), cream, 0, -.02, .14));
+    g.add(pv); limbs[k] = pv;
+  }
+  g.userData = { head, limbs, hatY: .4, headY: 1.72, topper: top, wobble: top };
   return shadowy(g);
 }
-// Tosun: iri, turuncu-krem traktör robot; farları göz, başında bacası var. B ile traktöre dönüşür.
-function tosunModel() {
+
+// Kartal: iri, cesur kurtarma robotu; kar beyazı ve ateş turuncusu. Sırtında merdiven, B ile itfaiye aracı olur.
+function kartalModel() {
   const g = new THREE.Group();
-  const orange = soft(0xff8f1f, { roughness: .45, metalness: .2 }), cream = soft(0xfff1d6, { roughness: .5 }), dark = soft(0x4a4f57, { roughness: .5, metalness: .5 });
-  const tyre = soft(0x262626, { roughness: .9 });
-  g.add(mesh(new THREE.BoxGeometry(1.2, .9, .8), orange, 0, 1.05, 0));
-  g.add(mesh(new THREE.BoxGeometry(.8, .45, .05), cream, 0, 1.1, .41));
-  for (let i = 0; i < 4; i++) g.add(mesh(new THREE.BoxGeometry(.6, .04, .03), dark, 0, .96 + i * .08, .44));
-  g.add(mesh(new THREE.BoxGeometry(.9, .35, .65), dark, 0, .5, 0));
+  const white = toy(0xf3f4f6, { roughness: .34 }), orange = toy(0xf25a1e, { roughness: .36 }), dark = toy(0x3b3f47, { roughness: .5, metalness: .25 }, .5);
+  const gold = toy(0xd9a547, { metalness: .8, roughness: .28 }, 1.1), silver = toy(0xb9bfc7, { metalness: .7, roughness: .3 }, 1);
+  const black = toy(0x1d1f24, { roughness: .8 }, .2), visorM = toy(0x0e4c57, { roughness: .08 }, 1.2);
+  const glow = new THREE.MeshBasicMaterial({ color: 0x5ff6ff });
+  const amber = new THREE.MeshStandardMaterial({ color: 0xffb21e, emissive: 0xff8a00, emissiveIntensity: .9, roughness: .25 });
+  const beam = new THREE.MeshStandardMaterial({ color: 0xff6a1a, emissive: 0xff4a00, emissiveIntensity: .7, roughness: .2 });
+  // bel, kemer, kalça
+  g.add(mesh(rbox(.6, .22, .4, .1), white, 0, 1.12, 0));
+  g.add(mesh(rbox(.66, .11, .44, .05), orange, 0, 1.27, 0));
+  g.add(mesh(rbox(.52, .2, .36, .08), dark, 0, 1.38, 0));
+  // gövde: üstü beyaz, ortası V biçiminde turuncu, altın çizgili
+  g.add(mesh(rbox(.84, .56, .52, .2), white, 0, 1.72, 0));
   for (const sx of [-1, 1]) {
-    const w = mesh(new THREE.CylinderGeometry(.42, .42, .22, 16), tyre, sx * .72, 1.25, -.25); w.rotation.z = Math.PI / 2; g.add(w);
-    const hb = mesh(new THREE.CylinderGeometry(.18, .18, .24, 10), cream, sx * .72, 1.25, -.25); hb.rotation.z = Math.PI / 2; g.add(hb);
+    const half = new THREE.Group(); half.position.set(sx * .21, 1.54, 0); half.rotation.z = sx * .16; g.add(half);
+    half.add(mesh(rbox(.47, .3, .545, .11), orange));
+    half.add(mesh(rbox(.48, .035, .555, .016), gold, 0, .15, 0));
   }
-  const head = new THREE.Group(); head.position.y = 1.82; g.add(head);
-  head.add(mesh(new THREE.BoxGeometry(.72, .55, .6), cream));
-  head.add(mesh(new THREE.BoxGeometry(.76, .12, .64), orange, 0, .3, 0));
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xfff3a0, emissive: 0xffd24a, emissiveIntensity: .9 });
+  // göğüste kartal amblemi
+  const em = new THREE.Group(); em.position.set(0, 1.84, .27); g.add(em);
+  em.add(mesh(rbox(.2, .15, .03, .05), orange, 0, -.005, 0));
+  const wing = new THREE.Shape([[.02, .01], [.16, .07], [.175, .045], [.145, .03], [.165, .01], [.13, .0], [.145, -.025], [.1, -.03], [.11, -.05], [.03, -.045]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const wg = new THREE.ExtrudeGeometry(wing, { depth: .012, bevelEnabled: true, bevelThickness: .006, bevelSize: .005, bevelSegments: 2 });
+  for (const sx of [-1, 1]) { const w = mesh(wg, gold, 0, .0, .015); w.scale.x = sx; em.add(w); }
+  em.add(mesh(new THREE.SphereGeometry(.035, 14, 10), gold, 0, .025, .03));
+  const tail = mesh(new THREE.ConeGeometry(.035, .07, 3), gold, 0, -.055, .025); tail.rotation.z = Math.PI; em.add(tail);
+  // boyun ve altın yaka
+  g.add(mesh(new THREE.CylinderGeometry(.14, .16, .14, 20), dark, 0, 2.03, 0));
+  const collar = mesh(new THREE.TorusGeometry(.21, .035, 10, 32), gold, 0, 1.99, 0); collar.rotation.x = Math.PI / 2; g.add(collar);
+  // kask: beyaz, gümüş gülen çene, tek geniş camgöbeği vizör, tepede turuncu ikaz lambası
+  const head = new THREE.Group(); head.position.y = 2.35; head.scale.setScalar(1.15); g.add(head);
+  head.add(mesh(new THREE.SphereGeometry(.32, 36, 26), white));
+  const face = mesh(new THREE.SphereGeometry(.23, 30, 22), silver, 0, -.1, .14); face.scale.set(1.05, .95, .85); head.add(face);
+  head.add(mesh(new THREE.CylinderGeometry(.334, .334, .14, 40, 1, false, -1.05, 2.1), visorM, 0, .04, 0));
+  head.add(mesh(new THREE.CylinderGeometry(.338, .338, .042, 40, 1, true, -.8, 1.6), glow, 0, .045, 0));
+  const mouth = mesh(new THREE.CircleGeometry(.1, 28, Math.PI, Math.PI), black, 0, -.115, .336); mouth.scale.y = .85; head.add(mouth);
+  head.add(mesh(new THREE.PlaneGeometry(.17, .03), new THREE.MeshBasicMaterial({ color: 0xf4f4f4 }), 0, -.13, .337));
   for (const sx of [-1, 1]) {
-    const rim = mesh(new THREE.CylinderGeometry(.12, .12, .06, 16), dark, sx * .18, .04, .31); rim.rotation.x = Math.PI / 2; head.add(rim);
-    head.add(mesh(new THREE.CircleGeometry(.09, 16), lamp, sx * .18, .04, .345));
+    const ear = mesh(new THREE.CylinderGeometry(.085, .09, .08, 24), orange, sx * .31, .02, -.02); ear.rotation.z = Math.PI / 2; head.add(ear);
+    const ei = mesh(new THREE.CylinderGeometry(.05, .05, .02, 20), white, sx * .355, .02, -.02); ei.rotation.z = Math.PI / 2; head.add(ei);
   }
-  for (let i = 0; i < 3; i++) head.add(mesh(new THREE.BoxGeometry(.3, .03, .02), dark, 0, -.14 - i * .05, .31));
-  head.add(mesh(new THREE.CylinderGeometry(.06, .07, .4, 8), dark, .22, .45, -.1));
+  const top = new THREE.Group(); top.position.y = .3; head.add(top);
+  top.add(mesh(new THREE.CylinderGeometry(.085, .095, .06, 24), white, 0, .03, 0));
+  top.add(mesh(new THREE.CylinderGeometry(.06, .075, .12, 24), beam, 0, .12, 0));
+  top.add(mesh(new THREE.SphereGeometry(.06, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), beam, 0, .18, 0));
+  // omuz zırhları: beyaz, altı turuncu, yanlarda amber lamba
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Group(); sh.position.set(sx * .57, 1.92, 0); g.add(sh);
+    sh.add(mesh(rbox(.42, .32, .44, .15), white));
+    sh.add(mesh(rbox(.44, .1, .46, .05), orange, 0, -.15, 0));
+    sh.add(mesh(rbox(.43, .025, .45, .012), gold, 0, -.205, 0));
+    const lp = new THREE.Group(); lp.position.set(sx * .165, .01, .17); lp.rotation.y = sx * .78; sh.add(lp);
+    const lens = mesh(new THREE.CylinderGeometry(.068, .068, .04, 24), amber); lens.rotation.x = Math.PI / 2; lp.add(lens);
+    lp.add(mesh(new THREE.TorusGeometry(.072, .014, 8, 24), gold, 0, 0, .012));
+  }
+  // sırt: turuncu plaka, iki kısa kanat, katlanmış kurtarma merdiveni
+  g.add(mesh(rbox(.66, .5, .12, .06), orange, 0, 1.72, -.27));
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Group(); w.position.set(sx * .36, 1.82, -.33); w.rotation.set(0, sx * .3, sx * .35); g.add(w);
+    w.add(mesh(rbox(.5, .26, .07, .05), orange));
+    w.add(mesh(rbox(.28, .05, .075, .02), white, sx * .05, -.06, 0));
+  }
+  const lad = new THREE.Group(); lad.position.set(0, 1.86, -.4); g.add(lad);
+  for (const sx of [-1, 1]) lad.add(mesh(rbox(.055, 1.0, .055, .02), silver, sx * .13, 0, 0));
+  for (let i = 0; i < 6; i++) { const r = mesh(new THREE.CylinderGeometry(.02, .02, .26, 8), silver, 0, -.4 + i * .16, 0); r.rotation.z = Math.PI / 2; lad.add(r); }
+  lad.add(mesh(rbox(.36, .08, .1, .03), dark, 0, -.3, .06));
+  lad.add(mesh(rbox(.36, .08, .1, .03), dark, 0, .25, .06));
+  // kollar: koyu eklemler, beyaz-turuncu bilekler, koyu eller
   const limbs = {};
-  for (const [k, sx, y, len] of [['la', -1, 1.35, .62], ['ra', 1, 1.35, .62], ['ll', -1, .4, .4], ['rl', 1, .4, .4]]) {
-    const arm = k[1] === 'a';
-    const pivot = new THREE.Group(); pivot.position.set(sx * (arm ? 0.75 : 0.28), y, 0);
-    pivot.add(mesh(new THREE.BoxGeometry(arm ? .26 : .3, len, .3), arm ? orange : dark, 0, -len / 2, 0));
-    pivot.add(mesh(new THREE.BoxGeometry(arm ? .3 : .36, .22, arm ? .3 : .46), arm ? dark : orange, 0, -len - .08, arm ? 0 : .06));
-    g.add(pivot); limbs[k] = pivot;
+  for (const [k, sx] of [['la', -1], ['ra', 1]]) {
+    const pv = new THREE.Group(); pv.position.set(sx * .6, 1.8, 0);
+    pv.add(mesh(new THREE.SphereGeometry(.12, 18, 12), dark));
+    pv.add(mesh(new THREE.CapsuleGeometry(.09, .2, 6, 14), dark, 0, -.19, 0));
+    for (const y of [-.14, -.24]) { const r = mesh(new THREE.TorusGeometry(.092, .012, 6, 18), black, 0, y, 0); r.rotation.x = Math.PI / 2; pv.add(r); }
+    pv.add(mesh(new THREE.SphereGeometry(.1, 16, 12), dark, 0, -.36, 0));
+    pv.add(mesh(rbox(.31, .34, .31, .11), white, 0, -.56, 0));
+    pv.add(mesh(rbox(.33, .11, .33, .05), orange, 0, -.43, 0));
+    pv.add(mesh(rbox(.325, .035, .325, .015), gold, 0, -.72, 0));
+    pv.add(mesh(rbox(.16, .14, .13, .05), dark, 0, -.8, 0));
+    for (const fx of [-.05, 0, .05]) pv.add(mesh(new THREE.CapsuleGeometry(.024, .07, 4, 8), dark, fx, -.91, .02));
+    const th = mesh(new THREE.CapsuleGeometry(.026, .06, 4, 8), dark, -sx * .09, -.82, .05); th.rotation.z = sx * .7; pv.add(th);
+    g.add(pv); limbs[k] = pv;
   }
-  g.userData = { head, limbs, hatY: .34, headY: 1.82, smokeAt: new THREE.Vector3(.22, 2.55, -.1) };
+  // bacaklar: beyaz uyluk, turuncu dizlik, beyaz baldır, turuncu bant, tırtıklı koyu bot
+  for (const [k, sx] of [['ll', -1], ['rl', 1]]) {
+    const pv = new THREE.Group(); pv.position.set(sx * .25, 1.12, 0);
+    pv.add(mesh(new THREE.SphereGeometry(.12, 16, 12), dark));
+    pv.add(mesh(rbox(.3, .36, .32, .11), white, 0, -.22, 0));
+    const kn = mesh(new THREE.CylinderGeometry(.1, .1, .27, 18), dark, 0, -.4, 0); kn.rotation.z = Math.PI / 2; pv.add(kn);
+    const kp = mesh(new THREE.SphereGeometry(.11, 18, 12), orange, 0, -.39, .15); kp.scale.set(1, 1.25, .62); pv.add(kp);
+    pv.add(mesh(rbox(.34, .4, .36, .12), white, 0, -.67, 0));
+    pv.add(mesh(rbox(.38, .2, .4, .09), orange, 0, -.82, 0));
+    pv.add(mesh(rbox(.36, .16, .48, .07), dark, 0, -1.02, .05));
+    pv.add(mesh(rbox(.37, .05, .49, .02), black, 0, -1.095, .05));
+    for (let i = 0; i < 4; i++) pv.add(mesh(new THREE.BoxGeometry(.38, .03, .04), black, 0, -1.11, -.13 + i * .12));
+    g.add(pv); limbs[k] = pv;
+  }
+  g.userData = { head, limbs, hatY: .31, headY: 2.35, topper: top, beacon: beam, amber };
   return shadowy(g);
 }
-function tractorModel() {
+
+// Kartal'ın dönüştüğü itfaiye aracı
+function fireTruckModel() {
   const g = new THREE.Group();
-  const orange = soft(0xff8f1f, { roughness: .45, metalness: .2 }), cream = soft(0xfff1d6), dark = soft(0x4a4f57, { metalness: .5 }), tyre = soft(0x262626, { roughness: .9 });
-  g.add(mesh(new THREE.BoxGeometry(1, .6, 1.9), orange, 0, .75, .25));
-  g.add(mesh(new THREE.BoxGeometry(1.1, .9, .9), cream, 0, 1.4, -.35));
-  g.add(mesh(new THREE.BoxGeometry(1.2, .1, 1.05), orange, 0, 1.9, -.35));
-  g.add(mesh(new THREE.BoxGeometry(.9, .5, .02), new THREE.MeshStandardMaterial({ color: 0x9fd8f5, roughness: .2 }), 0, 1.45, .11));
-  const lamp = new THREE.MeshStandardMaterial({ color: 0xfff3a0, emissive: 0xffd24a });
-  for (const sx of [-1, 1]) g.add(mesh(new THREE.CircleGeometry(.1, 12), lamp, sx * .3, .85, 1.21));
-  g.add(mesh(new THREE.CylinderGeometry(.06, .07, .7, 8), dark, .3, 1.35, .7));
+  const white = toy(0xf3f4f6), orange = toy(0xf25a1e), grey = toy(0xa2a9b2, { metalness: .6, roughness: .32 }, 1), dark = toy(0x2f333a, { roughness: .6 }, .4);
+  const glass = toy(0x0f5560, { roughness: .06 }, 1.2), tyre = toy(0x22252b, { roughness: .85 }, .15), black = toy(0x1d1f24, { roughness: .8 }, .2);
+  const lampM = new THREE.MeshStandardMaterial({ color: 0xfff6c8, emissive: 0xffe08a, emissiveIntensity: .9 });
+  g.add(mesh(rbox(1.2, .26, 2.7, .08), dark, 0, .5, -.05));
+  // kabin: üstü beyaz, altı turuncu, büyük ön cam
+  g.add(mesh(rbox(1.36, .58, 1.0, .16), white, 0, 1.29, .72));
+  g.add(mesh(rbox(1.38, .46, 1.02, .12), orange, 0, .82, .72));
+  const ws = mesh(rbox(1.14, .38, .07, .035), glass, 0, 1.33, 1.2); ws.rotation.x = -.08; g.add(ws);
+  for (const sx of [-1, 1]) g.add(mesh(rbox(.05, .3, .52, .025), glass, sx * .68, 1.34, .8));
+  // arka gövde: turuncu, yanlarda beyaz şerit ve sürgülü kapaklar
+  g.add(mesh(rbox(1.36, .95, 1.65, .12), orange, 0, 1.06, -.62));
+  for (const sx of [-1, 1]) {
+    g.add(mesh(rbox(.04, .07, 1.5, .02), white, sx * .685, 1.42, -.62));
+    g.add(mesh(rbox(.03, .45, 1.25, .03), grey, sx * .686, 1.0, -.62));
+    for (let i = 0; i < 6; i++) g.add(mesh(new THREE.BoxGeometry(.035, .012, 1.2), dark, sx * .69, .82 + i * .07, -.62));
+  }
+  // tampon, ızgara, farlar
+  g.add(mesh(rbox(1.42, .2, .22, .08), grey, 0, .55, 1.25));
+  g.add(mesh(rbox(.6, .24, .05, .03), grey, 0, .86, 1.235));
+  for (let i = 0; i < 3; i++) g.add(mesh(new THREE.BoxGeometry(.5, .025, .02), black, 0, .79 + i * .07, 1.262));
+  for (const sx of [-1, 1]) { const l = mesh(new THREE.CylinderGeometry(.1, .1, .05, 24), lampM, sx * .48, .86, 1.235); l.rotation.x = Math.PI / 2; g.add(l); }
+  // tepe lambaları (sırayla yanıp söner)
+  const sirens = [];
+  for (const sx of [-1, 1]) {
+    const m = new THREE.MeshStandardMaterial({ color: 0xff7a1a, emissive: 0xff3d00, emissiveIntensity: .3, roughness: .25 });
+    g.add(mesh(rbox(.34, .14, .22, .06), m, sx * .3, 1.64, .78)); sirens.push(m);
+  }
+  // çatıda merdiven
+  const lad = new THREE.Group(); lad.position.set(0, 1.66, -.5); g.add(lad);
+  for (const sx of [-1, 1]) lad.add(mesh(rbox(.06, .07, 1.9, .02), grey, sx * .28, 0, 0));
+  for (let i = 0; i < 8; i++) { const r = mesh(new THREE.CylinderGeometry(.025, .025, .56, 8), grey, 0, 0, -.85 + i * .24); r.rotation.z = Math.PI / 2; lad.add(r); }
+  g.add(mesh(rbox(.34, .14, .34, .05), grey, 0, 1.6, -1.2));
+  g.add(mesh(rbox(.5, .06, .12, .02), grey, 0, 1.6, .3));
+  // tekerlekler
   const wheels = [];
-  for (const [sx, z, r] of [[-1, -.5, .62], [1, -.5, .62], [-1, .85, .36], [1, .85, .36]]) {
-    const w = mesh(new THREE.CylinderGeometry(r, r, .32, 16), tyre, sx * .66, r, z); w.rotation.z = Math.PI / 2; g.add(w); wheels.push(w);
-    const hub = mesh(new THREE.CylinderGeometry(r * .45, r * .45, .34, 10), cream, sx * .66, r, z); hub.rotation.z = Math.PI / 2; g.add(hub);
+  for (const [sx, z] of [[-1, .78], [1, .78], [-1, -.85], [1, -.85]]) {
+    const w = new THREE.Group(); w.position.set(sx * .62, .36, z); g.add(w); wheels.push(w);
+    const t = mesh(new THREE.CylinderGeometry(.36, .36, .3, 28), tyre); t.rotation.z = Math.PI / 2; w.add(t);
+    const h = mesh(new THREE.CylinderGeometry(.2, .2, .32, 20), grey); h.rotation.z = Math.PI / 2; w.add(h);
+    for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; w.add(mesh(new THREE.SphereGeometry(.025, 8, 6), dark, sx * .165, Math.cos(a) * .11, Math.sin(a) * .11)); }
   }
-  g.userData = { wheels, smokeAt: new THREE.Vector3(.3, 1.75, .7) };
+  g.userData = { wheels, sirens, wheelR: .36 };
   return shadowy(g);
 }
+
+// Zıpzıp'ın dönüştüğü yuvarlak scooter (önünde Zıpzıp'ın yüzü)
+function scooterModel() {
+  const g = new THREE.Group();
+  const blue = toy(0x6cc4ec), cream = toy(0xf3ecdc, { roughness: .42 }), yel = toy(0xf6c42e, { roughness: .38 });
+  const navy = toy(0x27336a, { roughness: .6 }, .3), steel = toy(0xc3c9d0, { metalness: .85, roughness: .28 }, 1);
+  const screenM = toy(0x0b1530, { roughness: .1 }, 1.1), glow = new THREE.MeshBasicMaterial({ color: 0x47f3ff });
+  const bulb = new THREE.MeshStandardMaterial({ color: 0xffe36b, emissive: 0xffc928, emissiveIntensity: 1.1, roughness: .3 });
+  const rear = mesh(new THREE.SphereGeometry(.42, 32, 22), cream, 0, .62, -.38); rear.scale.set(.82, .74, 1.22); g.add(rear);
+  for (const sx of [-1, 1]) { const s = mesh(new THREE.SphereGeometry(.2, 20, 14), blue, sx * .27, .6, -.42); s.scale.set(.35, .8, 1.5); g.add(s); }
+  g.add(mesh(rbox(.42, .12, .62, .06), yel, 0, .97, -.36));
+  g.add(mesh(rbox(.44, .1, .62, .05), cream, 0, .42, .12));
+  const col = mesh(rbox(.5, .8, .26, .12), blue, 0, .82, .5); col.rotation.x = -.22; g.add(col);
+  const fend = mesh(new THREE.SphereGeometry(.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), blue, 0, .42, .7); fend.scale.set(.72, .7, 1.1); g.add(fend);
+  g.add(mesh(rbox(.72, .07, .09, .03), blue, 0, 1.2, .5));
+  for (const sx of [-1, 1]) { const gr = mesh(new THREE.CapsuleGeometry(.04, .1, 4, 10), cream, sx * .38, 1.2, .5); gr.rotation.z = Math.PI / 2; g.add(gr); }
+  const head = new THREE.Group(); head.position.set(0, 1.47, .56); g.add(head);
+  const hs = mesh(new THREE.SphereGeometry(.3, 32, 22), blue); hs.scale.set(1, .9, .95); head.add(hs);
+  head.add(mesh(rbox(.5, .4, .2, .11), cream, 0, -.01, .19));
+  head.add(mesh(rbox(.44, .34, .2, .1), screenM, 0, -.01, .21));
+  for (const sx of [-1, 1]) { const e = mesh(new THREE.RingGeometry(.027, .052, 28), glow, sx * .095, .02, .312); e.scale.y = 1.12; head.add(e); }
+  const sm = mesh(new THREE.TorusGeometry(.046, .011, 8, 20, Math.PI), glow, 0, -.07, .312); sm.rotation.z = Math.PI; head.add(sm);
+  for (const sx of [-1, 1]) { const cap = mesh(new THREE.CylinderGeometry(.07, .075, .06, 24), cream, sx * .3, -.01, 0); cap.rotation.z = Math.PI / 2; head.add(cap); }
+  const ac = coil(.025, .13, 4, .009, steel); ac.position.y = .41; head.add(ac);
+  head.add(mesh(new THREE.CylinderGeometry(.045, .06, .05, 18), blue, 0, .27, 0));
+  head.add(mesh(new THREE.SphereGeometry(.05, 16, 12), bulb, 0, .45, 0));
+  const wheels = [];
+  for (const z of [.7, -.5]) {
+    const w = new THREE.Group(); w.position.set(0, .24, z); g.add(w); wheels.push(w);
+    const t = mesh(new THREE.CylinderGeometry(.24, .24, .17, 28), navy); t.rotation.z = Math.PI / 2; w.add(t);
+    const h = mesh(new THREE.CylinderGeometry(.12, .12, .19, 20), steel); h.rotation.z = Math.PI / 2; w.add(h);
+    for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2; w.add(mesh(new THREE.SphereGeometry(.018, 8, 6), navy, .095, Math.cos(a) * .07, Math.sin(a) * .07)); w.add(mesh(new THREE.SphereGeometry(.018, 8, 6), navy, -.095, Math.cos(a) * .07, Math.sin(a) * .07)); }
+  }
+  g.userData = { wheels, head, wheelR: .24 };
+  return shadowy(g);
+}
+
 const CHARS = {
-  bozi: { name: 'Bozi', make: () => bearModel(), jump: 11.5, speed: 7.2, need: 0, emoji: '🐻', scale: 1 },
-  piril: { name: 'Pırıl', make: () => pirilModel(), jump: 12.5, speed: 7.6, need: 3, emoji: '🤖', scale: 1 },
-  tosun: { name: 'Tosun', make: tosunModel, jump: 10.5, speed: 6.6, need: 6, emoji: '🚜', scale: 1.08 },
+  bozi: { name: 'Bozi', acc: "Bozi'yi", make: () => bearModel(), jump: 11.5, speed: 7.2, need: 0, emoji: '🐻', scale: 1 },
+  zipzip: {
+    name: 'Zıpzıp', acc: "Zıpzıp'ı", make: () => zipzipModel(), jump: 13, speed: 7.6, need: 3, emoji: '🤖', scale: 1, dash: 0x7ff6ff,
+    tip: ' Yaylı bacakları sayesinde çok yükseğe zıplar. B tuşuna basınca scooter olur!',
+    vehicle: { make: scooterModel, speed: 13.5, jump: 10.5, double: true, r: .5, icon: '🛵', blob: 1.4, cam: 1.1, on: 'horn0', color: 0x6cc4ec },
+  },
+  kartal: {
+    name: 'Kartal', acc: "Kartal'ı", make: kartalModel, jump: 10.8, speed: 6.9, need: 6, emoji: '🦅', scale: 1, blob: 1.45, camY: 1.75,
+    tip: ' B tuşuna basınca itfaiye aracı olur!',
+    vehicle: { make: fireTruckModel, speed: 12.5, jump: 8.5, r: .8, icon: '🚒', blob: 2.1, cam: 1.25, on: 'horn1', color: 0xf25a1e },
+  },
 };
 const HATS = [
-  { id: 'fes', name: 'Fes', price: 0, e: '🎩' }, { id: 'kasket', name: 'Kasket', price: 10, e: '🧢' },
+  { id: 'yok', name: 'Şapkasız', price: 0, e: '🙂' }, { id: 'fes', name: 'Fes', price: 0, e: '🎩' }, { id: 'kasket', name: 'Kasket', price: 10, e: '🧢' },
   { id: 'kovboy', name: 'Kovboy', price: 20, e: '🤠' }, { id: 'kask', name: 'Kask', price: 25, e: '⛑️' }, { id: 'tac', name: 'Taç', price: 40, e: '👑' },
 ];
 function hatModel(id) {
   const g = new THREE.Group();
+  if (id === 'yok') return g;
   if (id === 'fes') {
     g.add(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.36, 14), soft(0xc62828), 0, .18, 0));
     const tas = mesh(new THREE.CylinderGeometry(0.02, 0.05, 0.3, 6), soft(0x212121), .12, .25, -.12); tas.rotation.z = -0.9; g.add(tas);
@@ -750,7 +986,7 @@ REGIONS.peri = {
     addNpc('findik2', 'Fıstık Usta', 'tilki', 12, 46, -1.2);
     tops.slice(0, 3).forEach((c, i) => pickupAt('yumurta', i, c.x, c.top + .6, c.z, 'yumurta'));
     [[C.x + 4, y0 + .6, C.z - 3], [L.x - L.r - 1, heightAt(L.x - L.r - 1, L.z) + .6, L.z], [-46, heightAt(-46, 12) + .6, 12]].forEach(([x, y, z], i) => pickupAt('testi', i, x, y, z, 'testi'));
-    addCage('cik', 40, 30, pirilModel(0xffb74d), ['ba', 'lon'], '🎈', 'Çıtır');
+    addCage('cik', 40, 30, zipzipModel({ body: 0xffb74d, cream: 0xfff3e0, pad: 0x8bd3ff }), ['ba', 'lon'], '🎈', 'Çıtır');
     addCage('fis', -44, -40, bearModel(0x5d4037, 0xbcaaa4), ['ka', 'ya'], '🪨', 'Fıstık');
     coinLine(0, 40, 0, 22, 6); coinLine(-6, 22, -20, 4, 6); coinLine(6, 22, 26, 10, 7); coinRing(L.x, L.z, L.r - 4, 10, WATER - .4);
     for (const p of platforms.filter(p => !p.isBalloon && Math.hypot(p.x - C.x, p.z - C.z) < C.r + 4)) coinAt(p.x, p.y + 1, p.z);
@@ -832,20 +1068,24 @@ REGIONS.peri = {
 // ================= oyuncu =================
 const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, onGround: false, jumps: 0, hearts: 3, hurtT: 0,
-  model: null, hat: null, walkT: 0, lastSafe: new THREE.Vector3(), squash: 0, dashT: 0, swim: false, tractor: false, tractorModel: null,
+  model: null, hat: null, walkT: 0, lastSafe: new THREE.Vector3(), squash: 0, dashT: 0, swim: false, veh: false, vehModel: null,
 };
 function setChar(id) {
   if (player.model) scene.remove(player.model);
-  if (player.tractorModel) { scene.remove(player.tractorModel); player.tractorModel = null; }
-  player.tractor = false;
+  if (player.vehModel) { scene.remove(player.vehModel); player.vehModel = null; }
+  player.veh = false;
   player.model = CHARS[id].make(); scene.add(player.model); S.char = id;
-  player.hat = null; setHat(S.hat || 'fes');
+  if (!S.hatOf) S.hatOf = {};
+  player.hat = null; setHat(S.hatOf[id] ?? (id === 'bozi' ? (S.hat || 'fes') : 'yok'));
   player.model.position.copy(player.pos);
 }
 function setHat(id) {
   const U = player.model.userData;
   if (player.hat) U.head.remove(player.hat);
   player.hat = hatModel(id); player.hat.position.y = U.hatY; U.head.add(player.hat); S.hat = id;
+  if (!S.hatOf) S.hatOf = {};
+  S.hatOf[S.char] = id;
+  if (U.topper) U.topper.visible = id === 'yok';   // şapka takılınca anten/ikaz lambası gizlenir
 }
 const blob = new THREE.Mesh(new THREE.CircleGeometry(0.5, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.25, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2; scene.add(blob);
@@ -892,7 +1132,7 @@ $('bubble').addEventListener('pointerdown', e => { e.stopPropagation(); $('bubbl
 function openShop() {
   const box = $('hats'); box.innerHTML = '';
   for (const h of HATS) {
-    const own = S.hats.includes(h.id);
+    const own = S.hats.includes(h.id) || !h.price;
     const d = document.createElement('div'); d.className = 'hat' + (S.hat === h.id ? ' on' : '');
     d.innerHTML = '<div class="e">' + h.e + '</div>' + h.name + '<br>' + (own ? (S.hat === h.id ? 'Takılı' : 'Tak') : '🪙 ' + h.price);
     d.addEventListener('pointerdown', ev => {
@@ -918,7 +1158,7 @@ function openMenu() {
       ev.stopPropagation();
       if (!open) { sfx('wrong'); say(c.name + ' için ' + c.need + ' bal kavanozu topla!'); return; }
       setChar(id); sfx('unlock');
-      say(c.name + ' ile oynuyorsun!' + (id === 'tosun' ? ' B tuşuna basınca traktöre dönüşür!' : id === 'piril' ? ' B tuşuna basınca top olup yuvarlanır!' : ''));
+      say(c.name + ' ile oynuyorsun!' + (c.tip || ''));
       save(); openMenu();
     });
     cb.appendChild(d);
@@ -1032,12 +1272,15 @@ function hurt(from) {
   }
   hud();
 }
-function toggleTractor() {
-  if (S.char !== 'tosun') return;
-  player.tractor = !player.tractor;
-  if (player.tractor) { player.tractorModel = tractorModel(); scene.add(player.tractorModel); player.model.visible = false; sfx('engine'); }
-  else { scene.remove(player.tractorModel); player.tractorModel = null; player.model.visible = true; sfx('wrench'); }
-  burst(player.pos.x, player.pos.y + 1, player.pos.z, 0xff8f1f, 16, 3); player.squash = .3;
+// robotlar B ile araca dönüşür (Zıpzıp: scooter, Kartal: itfaiye aracı)
+function toggleVehicle() {
+  const V = CHARS[S.char].vehicle; if (!V) return;
+  player.veh = !player.veh;
+  if (player.veh) {
+    player.vehModel = V.make(); player.vehModel.position.copy(player.pos); player.vehModel.rotation.y = player.yaw;
+    scene.add(player.vehModel); player.model.visible = false; sfx(V.on);
+  } else { scene.remove(player.vehModel); player.vehModel = null; player.model.visible = true; sfx('wrench'); }
+  burst(player.pos.x, player.pos.y + 1, player.pos.z, V.color, 16, 3); player.squash = .3;
 }
 function update(dt) {
   const t = performance.now() / 1000, C = CHARS[S.char];
@@ -1045,11 +1288,11 @@ function update(dt) {
     const ny = p.base.y + Math.sin(t * p.move.sp + (p.move.ph || 0)) * p.move.amp;
     p.dy = ny - p.y; p.y = ny; p.mesh.position.y = p.y - p.off;
   }
-  // B: yakında biri varsa konuş/aç; yoksa yuvarlan (Tosun: traktöre dönüş)
+  // B: yakında biri varsa konuş/aç; yoksa yuvarlan (robotlar: araca dönüş)
   if (input.b) {
     input.b = false;
     if (!act()) {
-      if (S.char === 'tosun' && !player.swim) toggleTractor();
+      if (C.vehicle && !player.swim) toggleVehicle();
       else if (player.dashT <= 0) {
         player.dashT = 0.45; sfx('turbo');
         player.vel.x = Math.sin(player.yaw) * 15; player.vel.z = Math.cos(player.yaw) * 15;
@@ -1062,23 +1305,24 @@ function update(dt) {
   const mag = Math.min(1, Math.hypot(input.mx, input.mz));
   if (mag > 0.08) {
     let d = Math.atan2(mx, mz) - player.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
-    player.yaw += d * Math.min(1, dt * (player.tractor ? 5 : 12));
+    player.yaw += d * Math.min(1, dt * (player.veh ? 5 : 12));
   }
-  let speed = player.tractor ? 12.5 : C.speed;
+  const V = player.veh ? C.vehicle : null;
+  let speed = V ? V.speed : C.speed;
   if (player.swim) speed = 4.4;
   if (player.dashT > 0) player.dashT -= dt;
   else {
     const accel = player.onGround || player.swim ? 14 : 6;
     let tx = mx * speed, tz = mz * speed;
-    if (player.tractor) { const f = mag > .08 ? speed * mag : 0; tx = Math.sin(player.yaw) * f; tz = Math.cos(player.yaw) * f; }
+    if (V) { const f = mag > .08 ? speed * mag : 0; tx = Math.sin(player.yaw) * f; tz = Math.cos(player.yaw) * f; }
     player.vel.x += (tx - player.vel.x) * Math.min(1, accel * dt);
     player.vel.z += (tz - player.vel.z) * Math.min(1, accel * dt);
   }
   if (input.jump) {
     input.jump = false;
     if (player.swim) { player.vel.y = 9.5; player.pos.y = WATER - .4; player.swim = false; player.swimLock = .35; sfx('su'); burst(player.pos.x, WATER + .2, player.pos.z, 0x81d4fa, 10, 2); }
-    else if (player.onGround) { player.vel.y = player.tractor ? 8.5 : C.jump; player.jumps = 1; player.onGround = false; sfx('tok'); player.squash = -0.25; }
-    else if (player.jumps < 2 && !player.tractor) { player.vel.y = C.jump - 1.5; player.jumps = 2; sfx('pop'); burst(player.pos.x, player.pos.y + .3, player.pos.z, 0xffffff, 8, 1); }
+    else if (player.onGround) { player.vel.y = V ? V.jump : C.jump; player.jumps = 1; player.onGround = false; sfx('tok'); player.squash = -0.25; }
+    else if (player.jumps < 2 && (!V || V.double)) { player.vel.y = (V ? V.jump : C.jump) - 1.5; player.jumps = 2; sfx('pop'); burst(player.pos.x, player.pos.y + .3, player.pos.z, 0xffffff, 8, 1); }
   }
   const prevY = player.pos.y;
   if (!player.swim) player.vel.y -= GRAV * dt;
@@ -1088,7 +1332,7 @@ function update(dt) {
   if (hNext - Math.max(hNow, player.pos.y) > 0.55 && hNext > player.pos.y + 0.3) { nx = player.pos.x; nz = player.pos.z; player.vel.x *= -0.1; player.vel.z *= -0.1; }
   for (const c of pillars) {
     if (player.pos.y > c.top) continue;
-    const dx = nx - c.x, dz = nz - c.z, d = Math.hypot(dx, dz), min = c.r + (player.tractor ? .8 : .38);
+    const dx = nx - c.x, dz = nz - c.z, d = Math.hypot(dx, dz), min = c.r + (V ? V.r : .38);
     if (d < min && d > 1e-4) { nx = c.x + dx / d * min; nz = c.z + dz / d * min; }
   }
   const lim = HALF - 8; nx = Math.max(-lim, Math.min(lim, nx)); nz = Math.max(-lim, Math.min(lim, nz));
@@ -1099,7 +1343,7 @@ function update(dt) {
     if (!player.swim) {
       burst(nx, WATER + .2, nz, 0x81d4fa, 14, 3); sfx('su');
       if (!S.swam) { S.swam = 1; toast('🏊 Yüzüyorsun! A ile sudan zıpla.'); }
-      if (player.tractor) toggleTractor();
+      if (player.veh) toggleVehicle();
     }
     player.swim = true; player.pos.y = WATER - .6; player.vel.y = 0; player.onGround = false; player.jumps = 0;
     if (Math.random() < dt * 4 && Math.hypot(player.vel.x, player.vel.z) > 1) ripple(nx, nz);
@@ -1136,7 +1380,7 @@ function update(dt) {
     if (h.mesh.position.distanceTo(pc) < 1.4) {
       scene.remove(h.mesh); honeyJars.splice(i, 1); S.honey.push(h.id); sfx('finish'); burst(h.mesh.position.x, h.mesh.position.y, h.mesh.position.z, 0xffb300, 26, 5);
       toast('🍯 Bal kavanozu! (' + S.honey.length + '/' + HONEY_TOTAL + ')'); say('Bal kavanozu! ' + S.honey.length + ' oldu.');
-      for (const c of Object.values(CHARS)) if (c.need && S.honey.length === c.need) setTimeout(() => bubble('Yeni karakter!', c.name + " açıldı! Sol üstteki menüden " + c.name + "'u seçebilirsin."), 1800);
+      for (const c of Object.values(CHARS)) if (c.need && S.honey.length === c.need) setTimeout(() => bubble('Yeni karakter!', c.name + " açıldı! Sol üstteki menüden " + c.acc + " seçebilirsin."), 1800);
       post('honey:' + S.honey.length); hud(); save();
     }
   }
@@ -1155,7 +1399,7 @@ function update(dt) {
     c.q.rotation.y = t * 2; c.q.position.y = 1.4 + Math.sin(t * 3) * .08;
     const dx = player.pos.x - c.x, dz = player.pos.z - c.z, d = Math.hypot(dx, dz);
     const stomp = d < 1 && player.vel.y < -2 && player.pos.y > c.y + .7 && player.pos.y < c.y + 1.5;
-    const bash = (player.dashT > 0 || (player.tractor && Math.hypot(player.vel.x, player.vel.z) > 6)) && d < 1.4 && Math.abs(player.pos.y - c.y) < 1.2;
+    const bash = (player.dashT > 0 || (player.veh && Math.hypot(player.vel.x, player.vel.z) > 6)) && d < 1.4 && Math.abs(player.pos.y - c.y) < 1.2;
     if (bash || stomp) {
       c.broken = true; scene.remove(c.mesh); S.crates.push(c.key); sfx('kir'); burst(c.x, c.y + .6, c.z, 0xc58a4a, 16, 4);
       for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; coinAt(c.x + Math.cos(a) * .9, c.y + 1, c.z + Math.sin(a) * .9, true); }
@@ -1177,7 +1421,7 @@ function update(dt) {
     f.a += dt * 0.5; const x = f.cx + Math.cos(f.a) * f.r, z = f.cz + Math.sin(f.a) * f.r, y = heightAt(x, z) + .7 + Math.sin(t * 2 + f.r) * .2;
     f.mesh.position.set(x, y, z); f.mesh.rotation.y = f.a + Math.PI;
     const dx = player.pos.x - x, dz = player.pos.z - z, dy = player.pos.y - y, d = Math.hypot(dx, dz);
-    const bash = (player.dashT > 0 || (player.tractor && Math.hypot(player.vel.x, player.vel.z) > 6)) && d < 1.6 && dy > -1.2 && dy < 1.5;
+    const bash = (player.dashT > 0 || (player.veh && Math.hypot(player.vel.x, player.vel.z) > 6)) && d < 1.6 && dy > -1.2 && dy < 1.5;
     if (bash || (d < 1.15 && dy > 0.2 && dy < 1.4 && player.vel.y < -1)) {
       f.alive = false; f.mesh.visible = false; f.t = 45; if (!bash) { player.vel.y = 10; player.jumps = 1; }
       burst(x, y, z, 0xd1c4e9, 18); butterfly(x, y + .5, z); sfx('pop');
@@ -1203,7 +1447,7 @@ function update(dt) {
   if (R.waterMesh) R.waterMesh.position.y = WATER + Math.sin(t * 1.2) * .04;
   R.tick(dt, t);
   nearest();
-  const icon = near ? near.icon : (S.char === 'tosun' ? (player.tractor ? '🤖' : '🚜') : '💨');
+  const icon = near ? near.icon : (C.vehicle ? (player.veh ? C.emoji : C.vehicle.icon) : '💨');
   if ($('bIcon').textContent !== icon) $('bIcon').textContent = icon;
   $('btnB').classList.toggle('talk', !!near);
   if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) $('bubble').style.display = 'none'; }
@@ -1213,14 +1457,15 @@ function questDoneFor(id) {
   const q = { pamuk: 'kuzu', tosba: 'kayisi', lale: 'zil', gugu: 'yumurta', pofuduk: 'testi', karabas: 'balon' }[id];
   return q ? quest(q) === 2 : false;
 }
-let smokeT = 0;
 function animatePlayer(dt, t) {
   const M = player.model, U = M.userData, sp = Math.hypot(player.vel.x, player.vel.z);
-  if (player.tractor && player.tractorModel) {
-    const T = player.tractorModel; T.position.copy(player.pos); T.rotation.y = player.yaw;
-    for (const w of T.userData.wheels) w.rotation.x += dt * sp * 1.6;
+  const C = CHARS[S.char];
+  if (player.veh && player.vehModel) {
+    const T = player.vehModel, TU = T.userData; T.position.copy(player.pos); T.rotation.y = player.yaw;
+    for (const w of TU.wheels) w.rotation.x += dt * sp / TU.wheelR;
     T.position.y += Math.abs(Math.sin(t * 20)) * .03 * Math.min(1, sp / 3);
-    smokeT -= dt; if (smokeT <= 0) { smokeT = .18; puff(T.localToWorld(T.userData.smokeAt.clone()), 0x9e9e9e); }
+    if (TU.sirens) { const on = Math.floor(t * 4) % 2; TU.sirens[0].emissiveIntensity = on ? 1.8 : .15; TU.sirens[1].emissiveIntensity = on ? .15 : 1.8; }
+    if (TU.head) TU.head.rotation.z = Math.sin(t * 9) * .07 * Math.min(1, sp / 4);
     M.position.copy(player.pos);
   } else {
     M.visible = !(player.hurtT > 0 && Math.floor(player.hurtT * 12) % 2 === 0);
@@ -1238,9 +1483,9 @@ function animatePlayer(dt, t) {
     }
     U.head.position.y = U.headY + (player.onGround ? Math.abs(Math.sin(player.walkT)) * .06 * Math.min(1, sp / 4) : 0);
     M.rotation.x = player.dashT > 0 ? (0.45 - player.dashT) / 0.45 * Math.PI * 2 : 0;
-    if (U.star) U.star.rotation.y = t * 3;
-    if (U.smokeAt && sp > 1) { smokeT -= dt; if (smokeT <= 0) { smokeT = .35; puff(M.localToWorld(U.smokeAt.clone())); } }
-    if (player.dashT > 0 && Math.random() < .5) burst(player.pos.x, player.pos.y + .3, player.pos.z, S.char === 'piril' ? 0x7ff6ff : 0xffffff, 1, .5);
+    if (U.wobble) U.wobble.rotation.z = Math.sin(t * 9) * .14 * Math.min(1, sp / 4) + (player.onGround ? 0 : Math.sin(t * 14) * .1);
+    if (U.beacon) U.beacon.emissiveIntensity = .55 + .5 * Math.max(0, Math.sin(t * 5));
+    if (player.dashT > 0 && Math.random() < .5) burst(player.pos.x, player.pos.y + .3, player.pos.z, C.dash ?? 0xffffff, 1, .5);
   }
   player.squash += (0 - player.squash) * Math.min(1, dt * 10);
   const sc = CHARS[S.char].scale;
@@ -1248,7 +1493,7 @@ function animatePlayer(dt, t) {
   const gy = player.swim ? WATER : groundUnder(player.pos.x, player.pos.z, player.pos.y + 0.3).g;
   blob.visible = !player.swim;
   blob.position.set(player.pos.x, gy + 0.04, player.pos.z);
-  const hgt = player.pos.y - gy; blob.scale.setScalar(Math.max(.4, 1 - hgt * .06) * (player.tractor ? 1.8 : 1)); blob.material.opacity = Math.max(.08, .3 - hgt * .02);
+  const hgt = player.pos.y - gy; blob.scale.setScalar(Math.max(.4, 1 - hgt * .06) * (player.veh ? C.vehicle.blob : (C.blob || 1))); blob.material.opacity = Math.max(.08, .3 - hgt * .02);
 }
 
 // ================= kamera =================
@@ -1259,8 +1504,9 @@ function updateCamera(dt, snap) {
     let d = player.yaw + Math.PI - camYaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
     camYaw += d * Math.min(1, dt * 0.9);
   }
-  const target = new THREE.Vector3(player.pos.x, player.pos.y + 1.4, player.pos.z);
-  const dist = camDist * (player.tractor ? 1.2 : 1);
+  const C = CHARS[S.char];
+  const target = new THREE.Vector3(player.pos.x, player.pos.y + (player.veh ? 1.4 : (C.camY || 1.4)), player.pos.z);
+  const dist = camDist * (player.veh ? C.vehicle.cam : 1);
   const want = new THREE.Vector3(target.x + Math.sin(camYaw) * Math.cos(camPitch) * dist, target.y + Math.sin(camPitch) * dist, target.z + Math.cos(camYaw) * Math.cos(camPitch) * dist);
   let k = 1;
   const vx = want.x - target.x, vz = want.z - target.z, vy = want.y - target.y;
@@ -1299,6 +1545,9 @@ function boot(save0) {
   for (const c of cages) if (S.cages.includes(c.id)) openCage(c, false);
   for (const c of cages) if (c.open) spawnJar('h_' + c.id.split(':')[1], c.x + 1.6, c.y + 1.2, c.z + 1.6);
   R.restore();
+  { const e = toyEnv(); if (e) { coinMat.envMap = e; coinMat.envMapIntensity = 1.1; } }
+  if (S.char === 'piril') S.char = 'zipzip';
+  if (S.char === 'tosun') S.char = 'kartal';
   if (!CHARS[S.char] || S.honey.length < CHARS[S.char].need) S.char = 'bozi';
   const p = S.pos[R.id];
   if (p) player.pos.set(p[0], p[1] + .5, p[2]); else player.pos.set(R.start[0], heightAt(R.start[0], R.start[1]), R.start[1]);
@@ -1326,18 +1575,29 @@ if (PREVIEW || !window.Vizir) {
     const base = { coins: 24, honey: ['a', 'b', 'c', 'd', 'e', 'f'], hats: ['fes', 'tac', 'kovboy'] };
     const shots = {
       genel: {}, stick: {},
-      robot: Object.assign({}, base, { char: 'piril', hat: 'kasket', pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
-      tosun: Object.assign({}, base, { char: 'tosun', hat: 'kask', pos: { vadi: [10, h0('vadi', 10, -9), -9] } }),
-      traktor: Object.assign({}, base, { char: 'tosun', pos: { vadi: [14, h0('vadi', 14, -10), -10] } }),
+      zipzip: Object.assign({}, base, { char: 'zipzip', pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
+      kartal: Object.assign({}, base, { char: 'kartal', pos: { vadi: [10, h0('vadi', 10, -9), -9] } }),
+      ikili: Object.assign({}, base, { char: 'kartal', pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
+      arka: Object.assign({}, base, { char: 'kartal', pos: { vadi: [10, h0('vadi', 10, -9), -9] } }),
+      sapka: Object.assign({}, base, { char: 'zipzip', hatOf: { zipzip: 'tac' }, pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
+      itfaiye: Object.assign({}, base, { char: 'kartal', pos: { vadi: [14, h0('vadi', 14, -10), -10] } }),
+      scooter: Object.assign({}, base, { char: 'zipzip', pos: { vadi: [14, h0('vadi', 14, -10), -10] } }),
       yuzme: Object.assign({}, base, { char: 'bozi', pos: { vadi: [-12, -1, REGIONS.vadi.riverZ(-12)] } }),
       peri: Object.assign({}, base, { region: 'peri', char: 'bozi', hat: 'tac' }),
-      balon: Object.assign({}, base, { region: 'peri', char: 'piril', pos: { peri: [-4, h0('peri', -4, 38), 38] } }),
+      balon: Object.assign({}, base, { region: 'peri', char: 'zipzip', pos: { peri: [-4, h0('peri', -4, 38), 38] } }),
       menu: Object.assign({}, base, { quests: { kuzu: 2, kayisi: 1 }, items: ['vadi:kayisi:0', 'vadi:kayisi:1'] }),
     };
     boot(shots[SHOT] || null);
-    if (SHOT === 'robot') { camYaw = 0.4; camPitch = .18; camDist = 5; }
-    if (SHOT === 'tosun') { camYaw = -0.5; camPitch = .2; camDist = 8; }
-    if (SHOT === 'traktor') { toggleTractor(); camYaw = 2.2; camPitch = .3; }
+    if (SHOT === 'zipzip' || SHOT === 'sapka') { camYaw = 0.4; camPitch = .16; camDist = 4.6; }
+    if (SHOT === 'kartal') { camYaw = .12; camPitch = .1; camDist = 5.4; }
+    if (SHOT === 'arka') { camYaw = Math.PI + .6; camPitch = .2; camDist = 5.6; }
+    if (SHOT === 'ikili') {
+      const z = zipzipModel(), x = player.pos.x + 1.7, zz = player.pos.z + .3;
+      z.position.set(x, heightAt(x, zz), zz); z.rotation.y = -.25; scene.add(z);
+      camYaw = .3; camPitch = .1; camDist = 6.3;
+    }
+    if (SHOT === 'itfaiye') { toggleVehicle(); camYaw = .85; camPitch = .26; camDist = 7.4; }
+    if (SHOT === 'scooter') { toggleVehicle(); camYaw = .75; camPitch = .16; camDist = 4.2; }
     if (SHOT === 'yuzme') { camYaw = .6; camPitch = .35; }
     if (SHOT === 'peri') { camYaw = Math.PI - .3; camPitch = .3; camDist = 11; }
     if (SHOT === 'balon') { camYaw = .78; camPitch = .3; camDist = 10; }
