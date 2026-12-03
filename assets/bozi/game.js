@@ -1576,7 +1576,7 @@ if (PREVIEW || !window.Vizir) {
     const shots = {
       genel: {}, stick: {},
       zipzip: Object.assign({}, base, { char: 'zipzip', pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
-      kartal: Object.assign({}, base, { char: 'kartal', pos: { vadi: [10, h0('vadi', 10, -9), -9] } }),
+      kartal: Object.assign({}, base, { char: 'kartal', pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
       ikili: Object.assign({}, base, { char: 'kartal', pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
       arka: Object.assign({}, base, { char: 'kartal', pos: { vadi: [10, h0('vadi', 10, -9), -9] } }),
       sapka: Object.assign({}, base, { char: 'zipzip', hatOf: { zipzip: 'tac' }, pos: { vadi: [4, h0('vadi', 4, 9), 9] } }),
@@ -1589,7 +1589,7 @@ if (PREVIEW || !window.Vizir) {
     };
     boot(shots[SHOT] || null);
     if (SHOT === 'zipzip' || SHOT === 'sapka') { camYaw = 0.4; camPitch = .16; camDist = 4.6; }
-    if (SHOT === 'kartal') { camYaw = .12; camPitch = .1; camDist = 5.4; }
+    if (SHOT === 'kartal') { camYaw = .45; camPitch = .1; camDist = 5.8; }
     if (SHOT === 'arka') { camYaw = Math.PI + .6; camPitch = .2; camDist = 5.6; }
     if (SHOT === 'ikili') {
       const z = zipzipModel(), x = player.pos.x + 1.7, zz = player.pos.z + .3;
