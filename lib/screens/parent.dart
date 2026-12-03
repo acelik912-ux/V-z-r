@@ -343,6 +343,7 @@ class ParentPanel extends StatelessWidget {
                 value: game.musicOn,
                 onChanged: game.setMusic,
               ),
+              const _FlyMusicTile(),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Doğal erkek sesi (önerilen)'),
@@ -546,6 +547,77 @@ class _VoicePickerState extends State<_VoicePicker> {
         ),
         const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+/// SoloTürk'e binince çalacak şarkılar (telefondan seçilir).
+class _FlyMusicTile extends StatefulWidget {
+  const _FlyMusicTile();
+
+  @override
+  State<_FlyMusicTile> createState() => _FlyMusicTileState();
+}
+
+class _FlyMusicTileState extends State<_FlyMusicTile> {
+  int? count;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final n = (await FlyMusic.list()).length;
+    if (mounted) setState(() => count = n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final n = count;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('✈️ SoloTürk uçuş müziği', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+          const SizedBox(height: 4),
+          Text(n == null ? '...' : n == 0 ? 'Henüz şarkı seçilmedi.' : '$n şarkı seçili. Her uçuşta sıradaki çalar.'),
+          const SizedBox(height: 6),
+          Wrap(spacing: 8, children: [
+            FilledButton.icon(
+              onPressed: () async {
+                try {
+                  final k = await FlyMusic.pick();
+                  if (k > 0 && context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$k şarkı eklendi.')));
+                  }
+                } catch (_) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Şarkı eklenemedi.')));
+                  }
+                }
+                _load();
+              },
+              icon: const Icon(Icons.library_music_rounded),
+              label: const Text('Şarkı ekle'),
+            ),
+            if ((n ?? 0) > 0)
+              OutlinedButton(
+                onPressed: () async {
+                  await FlyMusic.clear();
+                  _load();
+                },
+                child: const Text('Temizle'),
+              ),
+          ]),
+          const SizedBox(height: 4),
+          const Text('Telefonunuzdaki ses dosyalarından seçin; şarkılar uygulamanın içine gömülmez, '
+              'yalnızca bu telefonda kalır. Oğlunuz SoloTürk\'e binince çalar.',
+              style: TextStyle(fontSize: 12, color: Colors.black54)),
+        ],
+      ),
     );
   }
 }

@@ -53,6 +53,12 @@ class _BoziScreenState extends State<BoziScreen> {
       case 'save':
         game.bozi = data;
         game.save();
+      case 'music':
+        if (data == 'fly') {
+          FlyMusic.start();
+        } else {
+          FlyMusic.stop();
+        }
       case 'reward':
         game.addCoins(int.tryParse(data) ?? 0);
       case 'spell':
@@ -72,6 +78,7 @@ class _BoziScreenState extends State<BoziScreen> {
 
   @override
   void dispose() {
+    FlyMusic.stop();
     SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
     super.dispose();
   }

@@ -1,4 +1,8 @@
+import 'dart:io';
+
 import 'package:audioplayers/audioplayers.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'state.dart';
 
@@ -60,6 +64,7 @@ class Sfx {
     try {
       await _engine?.setVolume(on ? 0.08 : 0.32);
     } catch (_) {}
+    FlyMusic.duck(on);
   }
 
   static Future<void> engineStop() async {
@@ -104,5 +109,83 @@ class Music {
   static void release() {
     _hold = _hold > 0 ? _hold - 1 : 0;
     _sync();
+  }
+}
+
+/// SoloTürk uçuş müziği. Ebeveyn telefondaki şarkıları seçer; dosyalar yalnızca
+/// uygulamanın kendi klasörüne kopyalanır (uygulamanın içine gömülmez, paylaşılmaz).
+/// Çocuk uçağa binince sırayla biri çalar, inince durur.
+class FlyMusic {
+  static AudioPlayer? _p;
+  static int _next = 0;
+  static bool _on = false;
+
+  static Future<Directory> _dir() async {
+    final d = Directory('${(await getApplicationDocumentsDirectory()).path}/ucus_muzik');
+    if (!await d.exists()) await d.create(recursive: true);
+    return d;
+  }
+
+  static Future<List<File>> list() async {
+    try {
+      final d = await _dir();
+      final fs = d.listSync().whereType<File>().toList()..sort((a, b) => a.path.compareTo(b.path));
+      return fs;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Şarkı ekle: telefonun dosya seçicisi açılır. Eklenen şarkı sayısını döner.
+  static Future<int> pick() async {
+    final r = await FilePicker.platform.pickFiles(type: FileType.audio, allowMultiple: true);
+    if (r == null) return 0;
+    final d = await _dir();
+    var n = 0;
+    for (final f in r.files) {
+      final p = f.path;
+      if (p == null) continue;
+      final name = f.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      await File(p).copy('${d.path}/${DateTime.now().millisecondsSinceEpoch}_$name');
+      n++;
+    }
+    return n;
+  }
+
+  static Future<void> clear() async {
+    await stop();
+    for (final f in await list()) {
+      try {
+        await f.delete();
+      } catch (_) {}
+    }
+  }
+
+  static Future<void> start() async {
+    final fs = await list();
+    if (fs.isEmpty || _on) return;
+    _on = true;
+    Music.hold();
+    try {
+      _p ??= AudioPlayer();
+      await _p!.setReleaseMode(ReleaseMode.loop);
+      await _p!.play(DeviceFileSource(fs[_next++ % fs.length].path), volume: 0.7);
+    } catch (_) {}
+  }
+
+  static Future<void> stop() async {
+    if (!_on) return;
+    _on = false;
+    try {
+      await _p?.stop();
+    } catch (_) {}
+    Music.release();
+  }
+
+  static Future<void> duck(bool on) async {
+    if (!_on) return;
+    try {
+      await _p?.setVolume(on ? 0.22 : 0.7);
+    } catch (_) {}
   }
 }
