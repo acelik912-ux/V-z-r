@@ -56,7 +56,11 @@
     border-radius: 16px; padding: 6px 14px; font-weight: 800; font-size: 18px; display: none; pointer-events: none; }
   #goal { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); max-width: 62vw; background: rgba(255,248,225,.94);
     border: 3px solid #ffb300; border-radius: 16px; padding: 4px 12px; font-weight: 900; font-size: 16px; color: #5d4037;
-    box-shadow: 0 2px 6px rgba(0,0,0,.25); display: none; pointer-events: none; text-align: center; }
+    box-shadow: 0 2px 6px rgba(0,0,0,.25); display: none; text-align: center; }
+  #vehPick { position: fixed; right: 132px; bottom: 160px; display: none; gap: 14px; }
+  #vehPick .vp { width: 78px; height: 78px; border-radius: 50%; background: #fff8e1; border: 4px solid #ffb300; font-size: 40px;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,.35); animation: pulse 1s infinite; transition: transform .08s; }
+  #vehPick .vp.down { transform: scale(.88); }
   #landBtn { position: fixed; left: 14px; top: 72px; width: 62px; height: 62px; border-radius: 50%; background: #1e88e5; color: #fff;
     display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 26px; font-weight: 900;
     box-shadow: 0 3px 6px rgba(0,0,0,.35); border: 3px solid rgba(255,255,255,.9); transition: transform .08s; }
@@ -80,6 +84,7 @@
 <div class="btn" id="btnA"><small>A</small><span id="aIcon">⬆</span></div>
 <div id="landBtn">🛬<small>İn</small></div>
 <div id="goal"></div>
+<div id="vehPick"><div class="vp" id="pickCar">🏎️</div><div class="vp" id="pickPlane">✈️</div></div>
 <div id="bubble"></div>
 <div id="toast"></div>
 <div id="shop"><div class="card"><h3>🦊 Fındık'ın Şapka Dükkânı</h3><div id="hats"></div>

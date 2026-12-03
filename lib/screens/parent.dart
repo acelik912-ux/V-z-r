@@ -583,7 +583,7 @@ class _FlyMusicTileState extends State<_FlyMusicTile> {
         children: [
           const Text('✈️ SoloTürk uçuş müziği', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
           const SizedBox(height: 4),
-          Text(n == null ? '...' : n == 0 ? 'Henüz şarkı seçilmedi.' : '$n şarkı seçili. Her uçuşta sıradaki çalar.'),
+          Text(n == null ? '...' : n == 0 ? 'Henüz şarkı seçilmedi.' : '$n şarkı seçili. Sırayla, biri bitince öbürü çalar.'),
           const SizedBox(height: 6),
           Wrap(spacing: 8, children: [
             FilledButton.icon(
@@ -614,7 +614,7 @@ class _FlyMusicTileState extends State<_FlyMusicTile> {
           ]),
           const SizedBox(height: 4),
           const Text('Telefonunuzdaki ses dosyalarından seçin; şarkılar uygulamanın içine gömülmez, '
-              'yalnızca bu telefonda kalır. Oğlunuz SoloTürk\'e binince çalar.',
+              'yalnızca bu telefonda kalır. SoloTürk\'e binince ya da robotlar araca dönüşünce çalar.',
               style: TextStyle(fontSize: 12, color: Colors.black54)),
         ],
       ),

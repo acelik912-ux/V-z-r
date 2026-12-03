@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
@@ -117,8 +118,9 @@ class Music {
 /// Çocuk uçağa binince sırayla biri çalar, inince durur.
 class FlyMusic {
   static AudioPlayer? _p;
+  static StreamSubscription<void>? _done;
   static int _next = 0;
-  static bool _on = false;
+  static bool _on = false, _ducked = false;
 
   static Future<Directory> _dir() async {
     final d = Directory('${(await getApplicationDocumentsDirectory()).path}/ucus_muzik');
@@ -161,15 +163,27 @@ class FlyMusic {
     }
   }
 
+  /// Uçağa binince ya da araca dönüşünce başlar; şarkı bitince sıradaki çalar.
   static Future<void> start() async {
+    if (_on) return;
     final fs = await list();
-    if (fs.isEmpty || _on) return;
+    if (fs.isEmpty) return;
     _on = true;
     Music.hold();
     try {
       _p ??= AudioPlayer();
-      await _p!.setReleaseMode(ReleaseMode.loop);
-      await _p!.play(DeviceFileSource(fs[_next++ % fs.length].path), volume: 0.7);
+      _done ??= _p!.onPlayerComplete.listen((_) => _playNext());
+      await _p!.setReleaseMode(ReleaseMode.stop);
+      await _playNext();
+    } catch (_) {}
+  }
+
+  static Future<void> _playNext() async {
+    if (!_on) return;
+    final fs = await list();
+    if (fs.isEmpty) return;
+    try {
+      await _p!.play(DeviceFileSource(fs[_next++ % fs.length].path), volume: _ducked ? 0.22 : 0.7);
     } catch (_) {}
   }
 
@@ -183,6 +197,7 @@ class FlyMusic {
   }
 
   static Future<void> duck(bool on) async {
+    _ducked = on;
     if (!_on) return;
     try {
       await _p?.setVolume(on ? 0.22 : 0.7);

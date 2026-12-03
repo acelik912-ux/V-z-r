@@ -819,6 +819,40 @@ function partIcon(id) {
   return shadowy(g);
 }
 
+// Yıldırım'ın arabası: siyah-altın spor araba, kaputta ay-yıldız
+function soloCarModel() {
+  const g = new THREE.Group();
+  const blk = toy(0x15171b, { roughness: .22, metalness: .45 }, 1.3), gold = toy(0xd4a83a, { metalness: .85, roughness: .22 }, 1.3);
+  const goldD = toy(0xd4a83a, { metalness: .85, roughness: .22, side: THREE.DoubleSide }, 1.3), glass = toy(0xe9b84a, { metalness: .9, roughness: .05 }, 1.5);
+  const tyre = toy(0x1d1f24, { roughness: .85 }, .15), silver = toy(0xb7bdc5, { metalness: .85, roughness: .25 }, 1.1);
+  g.add(mesh(rbox(1.8, .46, 3.6, .2), blk, 0, .6, 0));
+  g.add(mesh(rbox(1.74, .3, 1.2, .14), blk, 0, .72, 1.2));
+  g.add(mesh(rbox(1.36, .5, 1.6, .24), glass, 0, 1.02, -.25));
+  g.add(mesh(rbox(1.24, .1, 1.1, .05), blk, 0, 1.26, -.3));
+  g.add(mesh(rbox(.34, .02, 1.5, .01), gold, 0, .875, 1.0));
+  g.add(mesh(rbox(.34, .02, .9, .01), gold, 0, 1.31, -.3));
+  const em = ayYildiz(.2, goldD); em.rotation.x = -Math.PI / 2; em.rotation.z = Math.PI / 2; em.position.set(.42, .878, 1.15); g.add(em);
+  const em2 = ayYildiz(.2, goldD); em2.rotation.x = -Math.PI / 2; em2.rotation.z = Math.PI / 2; em2.position.set(-.42, .878, 1.15); g.add(em2);
+  for (const sx of [-1, 1]) {
+    g.add(mesh(rbox(.03, .09, 3.2, .01), gold, sx * .905, .66, 0));
+    g.add(mesh(rbox(.06, .36, .08, .02), blk, sx * .6, 1.0, -1.72));
+    g.add(mesh(rbox(.36, .1, .05, .02), new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3c4, emissiveIntensity: .9 }), sx * .58, .72, 1.81));
+    g.add(mesh(rbox(.36, .1, .05, .02), new THREE.MeshStandardMaterial({ color: 0xff5252, emissive: 0xd50000, emissiveIntensity: .8 }), sx * .6, .74, -1.81));
+    const ex = mesh(new THREE.CylinderGeometry(.07, .07, .2, 12), silver, sx * .35, .44, -1.84); ex.rotation.x = Math.PI / 2; g.add(ex);
+  }
+  g.add(mesh(rbox(1.8, .06, .42, .03), blk, 0, 1.2, -1.72));
+  g.add(mesh(rbox(1.82, .025, .1, .01), gold, 0, 1.235, -1.55));
+  const wheels = [];
+  for (const [sx, z] of [[-1, 1.15], [1, 1.15], [-1, -1.15], [1, -1.15]]) {
+    const w = new THREE.Group(); w.position.set(sx * .86, .38, z); g.add(w); wheels.push(w);
+    const t = mesh(new THREE.CylinderGeometry(.38, .38, .3, 28), tyre); t.rotation.z = Math.PI / 2; w.add(t);
+    const h = mesh(new THREE.CylinderGeometry(.24, .24, .32, 20), gold); h.rotation.z = Math.PI / 2; w.add(h);
+    for (let k = 0; k < 5; k++) { const sp = mesh(new THREE.BoxGeometry(.33, .04, .06), blk, 0, 0, 0); sp.rotation.set(k / 5 * Math.PI, 0, Math.PI / 2); sp.position.x = sx * .17; w.add(sp); }
+  }
+  g.userData = { wheels, wheelR: .38 };
+  return shadowy(g);
+}
+
 const CHARS = {
   bozi: { name: 'Bozi', acc: "Bozi'yi", make: () => bearModel(), jump: 11.5, speed: 7.2, need: 0, emoji: '🐻', scale: 1 },
   zipzip: {
@@ -834,7 +868,8 @@ const CHARS = {
   yildirim: {
     name: 'Yıldırım', acc: "Yıldırım'ı", make: yildirimModel, jump: 11.5, speed: 7.4, need: 0, emoji: '🧑‍✈️', scale: 1, blob: 1.35, camY: 1.75, fly: true,
     cond: () => canFly(), lockText: '✈️ SoloTürk', lockSay: "Yıldırım için Hava Üssü'nde SoloTürk uçağını tamamla!",
-    tip: ' B tuşuna basınca SoloTürk uçağına dönüşür!',
+    tip: ' B tuşuna basınca araba ya da SoloTürk uçağı olur!',
+    vehicle: { make: soloCarModel, speed: 14.5, jump: 9.5, r: .8, icon: '🏎️', blob: 2, cam: 1.15, on: 'horn2', color: 0xd4a83a },
   },
 };
 const HATS = [
@@ -1120,8 +1155,23 @@ REGIONS.vadi = {
     coinLine(42, -2, 52, -4, 5);
   },
   goal() {
-    if (S.solo && !S.solo.seen) return { x: 56, y: heightAt(56, -4) + 2, z: -4, text: "Hava Üssü kapısı: SoloTürk seni bekliyor!" };
-    return null;
+    const L = this.lamb, M = this.MESA, MILL = this.MILL, c = [];
+    c.push(...jarGoals({ h_tepe: "Kuzu Tepesi'nin üstünde", h_zil: 'değirmenin tepesinde', h_kuzu: "Pamuk'un yanında", h_kayisi: "Tosba Dede'nin yanında", h_bal: "Bal'ın yanında", h_kar: "Kar'ın yanında" }));
+    const kz = quest('kuzu'), ky = quest('kayisi'), zl = quest('zil');
+    if (kz === 0) c.push(npcGoal('kuzu0', 'pamuk', "Pamuk Koyun'la konuş", "Pamuk Koyun'un yanına git, B'ye bas ve konuş. Sana bir görev verecek."));
+    else if (kz === 1 && !L.follow) c.push({ key: 'kuzu1', x: L.x, y: heightAt(L.x, L.z) + 1, z: L.z, text: "Kuzu Tepesi'ne çık, kuzu Pıtırcık'ı bul", say: "Kuzu Pıtırcık, Kuzu Tepesi'nin üstünde. Taş basamaklardan zıplayarak çık." });
+    else if (kz === 1) c.push(npcGoal('kuzu2', 'pamuk', "Pıtırcık'ı annesi Pamuk'a götür", 'Pıtırcık seninle geliyor. Onu annesi Pamuk Koyun’a götür.'));
+    if (ky === 0) c.push(npcGoal('kayisi0', 'tosba', "Tosba Dede'yle konuş", "Kaplumbağa Tosba Dede'nin yanına git, B'ye bas ve konuş."));
+    else if (ky === 1 && countItems('kayisi') < 5) c.push(...nearestOf(pickupGoals('kayisi', 'kayisi1', 'Kayısı bahçesinden kayısı topla (' + countItems('kayisi') + '/5)', 'Kayısı bahçesinde yerdeki turuncu kayısıları topla. Beş tane lazım.')));
+    else if (ky === 1) c.push(npcGoal('kayisi2', 'tosba', "Kayısıları Tosba Dede'ye götür", "Beş kayısı topladın! Tosba Dede'ye götür, B'ye bas."));
+    if (zl === 0) c.push(npcGoal('zil0', 'lale', "Leylek Lale'yle konuş", "Değirmenin yanındaki Leylek Lale'ye git, B'ye bas ve konuş."));
+    else if (zl === 1) c.push({ key: 'zil1', x: MILL.x, y: this.millTop + 1, z: MILL.z, text: 'Değirmenin tepesine çık, zili çal', say: "Değirmenin etrafındaki basamaklardan tepeye çık. Zilin yanında B'ye bas." });
+    c.push(...cageGoals());
+    const g = pickGoal(this, c);
+    if (g) return g;
+    if (S.solo && !S.solo.seen) return { key: 'us', x: 56, y: heightAt(56, -4) + 2, z: -4, text: 'Hava Üssü kapısı: SoloTürk seni bekliyor!' };
+    if (S.honey.length >= 6 && !S.honey.includes('h_yumurta')) return { key: 'peri', x: -4, y: heightAt(-4, -60) + 2, z: -60, text: 'Peribacaları kapısı açıldı! Oraya git', say: "Vadideki bütün balları topladın, maşallah! Peribacaları kapısı açıldı. Kapının önünde B'ye bas." };
+    return { key: 'bitti', text: "Vadide bal kalmadı! Peribacaları'na ya da Hava Üssü'ne git" };
   },
   restore() {
     if (quest('kuzu') === 2) this.lamb.home = true;
@@ -1192,6 +1242,28 @@ REGIONS.vadi = {
   },
   items: { kayisi: 5 },
 };
+
+// yol gösterici yardımcıları: aday hedeflerden birini seç (bitene kadar aynı hedefte kal)
+function pickGoal(R0, list) {
+  if (!list.length) return null;
+  const P = player.pos, d = g => Math.hypot(P.x - g.x, P.z - g.z);
+  let g = list.find(c => c.key === R0._gk);
+  if (!g) g = list.reduce((a, c) => d(c) < d(a) ? c : a);
+  R0._gk = g.key; return g;
+}
+function jarGoals(where) {
+  return honeyJars.map(h => ({ key: 'jar:' + h.id, x: h.mesh.position.x, y: h.mesh.position.y, z: h.mesh.position.z,
+    text: '🍯 Bal kavanozunu al' + (where[h.id] ? ': ' + where[h.id] : '!'), say: 'Bal kavanozu ' + (where[h.id] ? where[h.id] : 'orada') + '! Sarı oku takip et ve al.' }));
+}
+function npcGoal(key, id, text, sayText) { const n = npcs.find(n => n.id === id); return { key, x: n.x, y: n.y + 2, z: n.z, text, say: sayText || text + ". Yanına gidip B'ye bas." }; }
+function pickupGoals(q, key, text, sayText) {
+  return pickups.filter(p => p.quest === q && !p.taken).map(p => ({ key, x: p.x, y: p.y, z: p.z, text, say: sayText, p }));
+}
+function nearestOf(list) { if (!list.length) return []; const P = player.pos, d = g => Math.hypot(P.x - g.x, P.z - g.z); return [list.reduce((a, c) => d(c) < d(a) ? c : a)]; }
+function cageGoals() {
+  return cages.filter(c => !c.open && c.id.startsWith(R.id + ':')).map(c => ({ key: 'cage:' + c.id, x: c.x, y: c.y + 2, z: c.z,
+    text: c.friend + ' kafeste! Kurtar', say: c.friend + " kafeste kalmış. Kafesin yanına git, B'ye bas, kelimeyi hecelerle yaz." }));
+}
 
 // ---------- 2) Peribacaları ----------
 REGIONS.peri = {
@@ -1344,6 +1416,33 @@ REGIONS.peri = {
       else if (quest('balon') === 1) bubble(nm, 'Mor balon doğu tarafta. Sepetine zıpla, yükselince atla!');
       else bubble(nm, 'Bayrağı getirdin, şampiyon!');
     } else if (id === 'findik2') { bubble(nm, "Ben Fındık Usta'nın kardeşiyim! Şapkalara bakmak ister misin?"); openShop(); }
+  },
+  goal() {
+    const P = player.pos, t3 = this.tops[3], c = [];
+    c.push(...jarGoals({ h_kale: 'kalenin tepesinde', h_yumurta: "Gugu'nun yanında", h_testi: "Pofuduk'un yanında", h_balon: "Karabaş'ın yanında", h_cik: "Çıtır'ın yanında", h_fis: "Fıstık'ın yanında" }));
+    const ym = quest('yumurta'), ts = quest('testi'), bl = quest('balon');
+    if (ym === 0) c.push(npcGoal('yum0', 'gugu', "Güvercin Gugu'yla konuş"));
+    else if (ym === 1 && countItems('yumurta') < 3) {
+      const e = nearestOf(pickupGoals('yumurta', 'yum1', '', ''))[0];
+      if (e) {
+        const i = +e.p.key.split(':').pop(), b = this.balloons[i];
+        if (P.y < e.y - 2.5) c.push({ key: 'yum1', x: b.x, y: b.y + 1, z: b.z, text: 'Yumurta peribacasının tepesinde: balona bin (' + countItems('yumurta') + '/3)', say: 'Yumurta peribacasının tepesinde. Sıcak hava balonunun sepetine zıpla, balon yükselince peribacasına atla.' });
+        else c.push({ key: 'yum1', x: e.x, y: e.y, z: e.z, text: 'Yumurtayı al (' + countItems('yumurta') + '/3)', say: 'Yumurta peribacasının tepesinde. Atla ve al!' });
+      }
+    } else if (ym === 1) c.push(npcGoal('yum2', 'gugu', "Yumurtaları Gugu'ya götür"));
+    if (ts === 0) c.push(npcGoal('tes0', 'pofuduk', "Pofuduk Tavşan'la konuş"));
+    else if (ts === 1 && countItems('testi') < 3) c.push(...nearestOf(pickupGoals('testi', 'tes1', 'Kayıp testileri bul (' + countItems('testi') + '/3)', 'Pofuduk’un testilerini bul: biri kalenin tepesinde, biri gölün kıyısında, biri batıdaki taşların arasında.')));
+    else if (ts === 1) c.push(npcGoal('tes2', 'pofuduk', "Testileri Pofuduk'a götür"));
+    if (bl === 0) c.push(npcGoal('bal0', 'karabas', "Karabaş Keçi'yle konuş"));
+    else if (bl === 1) {
+      const b = this.balloons[3];
+      if (P.y < t3.top - 2.5) c.push({ key: 'bal1', x: b.x, y: b.y + 1, z: b.z, text: 'Mor balona bin, en yüksek peribacasına atla', say: 'Mor balonun sepetine zıpla. Balon yükselince en yüksek peribacasına atla ve bayrağa dokun.' });
+      else c.push({ key: 'bal1', x: t3.x, y: t3.top + 1, z: t3.z, text: 'Bayrağa dokun, B’ye bas', say: "Kırmızı bayrağın yanına git ve B'ye bas." });
+    }
+    c.push(...cageGoals());
+    const g = pickGoal(this, c);
+    if (g) return g;
+    return { key: 'bitti', text: S.honey.length >= 12 ? 'Maşallah! 12 bal kavanozunun hepsi sende!' : "Peribacaları'nda bal kalmadı! Kayısı Vadisi'ne dön" };
   },
   near(p) {
     const t = this.tops[3];
@@ -1594,7 +1693,7 @@ REGIONS.us = {
     if (!player.fly) {
       if (s.rings.length >= 8 && s.kills >= 12) return { text: 'Tüm görevler tamam! Gökler senin, istediğin zaman uç.' };
       const q = this.parked.position;
-      return { x: q.x, y: q.y, z: q.z, text: S.char === 'yildirim' ? "SoloTürk'e bin ya da B ile uçağa dönüş" : "SoloTürk pistte! Yanına git, B'ye basıp bin" };
+      return { x: q.x, y: q.y, z: q.z, text: S.char === 'yildirim' ? "SoloTürk'e bin ya da B'ye bas: araba ya da uçak ol" : "SoloTürk pistte! Yanına git, B'ye basıp bin" };
     }
     if (s.rings.length < 8) {
       const left = this.rings.filter(r => !s.rings.includes(r.i)), d = r => player.pos.distanceTo(new THREE.Vector3(r.x, r.y, r.z)), r = left.reduce((a, c) => d(c) < d(a) ? c : a);
@@ -1662,8 +1761,8 @@ const player = {
 };
 function setChar(id) {
   if (player.model) scene.remove(player.model);
-  if (player.vehModel) { scene.remove(player.vehModel); player.vehModel = null; }
-  player.veh = false;
+  if (player.vehModel) { scene.remove(player.vehModel); player.vehModel = null; post('music:stop'); }
+  player.veh = false; hideVehPick();
   player.model = CHARS[id].make(); scene.add(player.model); S.char = id;
   if (!S.hatOf) S.hatOf = {};
   player.hat = null; setHat(S.hatOf[id] ?? (id === 'bozi' ? (S.hat || 'fes') : 'yok'));
@@ -1771,7 +1870,7 @@ const input = { mx: 0, mz: 0, jump: false, b: false };
 let stickId = null, stickO = null, camId = null, camLast = null;
 let camYaw = Math.PI, camPitch = 0.38, camDist = 8.5;
 function onDown(e) {
-  if (e.target.closest && e.target.closest('#btnA,#btnB,#bubble,#shop,#menu,#menuBtn,#landBtn')) return;
+  if (e.target.closest && e.target.closest('#btnA,#btnB,#bubble,#shop,#menu,#menuBtn,#landBtn,#goal,#vehPick')) return;
   if (e.clientX < window.innerWidth * 0.5 && stickId === null) {
     stickId = e.pointerId; stickO = { x: e.clientX, y: e.clientY };
     const s = $('stick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.style.display = 'block';
@@ -1864,6 +1963,12 @@ const HINT_WALK = $('hint').textContent, HINT_FLY = '👈 Sola basılı tut ve k
 const lockMark = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.75, 36), new THREE.MeshBasicMaterial({ color: 0xff5252, transparent: true, opacity: .9, depthTest: false, side: THREE.DoubleSide }));
 lockMark.renderOrder = 10; lockMark.visible = false; scene.add(lockMark);
 
+// Yıldırım: B'ye basınca araba mı uçak mı seçilir
+let pickT = 0;
+function showVehPick() { $('vehPick').style.display = 'flex'; pickT = 6; sfx('pop'); say('Araba mı, uçak mı?'); }
+function hideVehPick() { $('vehPick').style.display = 'none'; pickT = 0; }
+$('pickCar').addEventListener('pointerdown', e => { e.stopPropagation(); press($('pickCar')); hideVehPick(); if (!player.veh && !player.fly) toggleVehicle(); });
+$('pickPlane').addEventListener('pointerdown', e => { e.stopPropagation(); press($('pickPlane')); hideVehPick(); if (!player.fly) startFlight('transform'); });
 function startFlight(mode) {
   if (F.on || !canFly()) return;
   F.on = true; F.mode = mode; player.fly = true; F.landing = false; F.warned = false;
@@ -1882,7 +1987,7 @@ function startFlight(mode) {
   m.userData.flame.visible = true;
   $('landBtn').style.display = 'flex'; $('aIcon').textContent = '⚡'; $('hint').textContent = HINT_FLY; $('hint').style.display = 'block';
   scene.fog.near = 90; scene.fog.far = 300;
-  post('music:fly'); sfx('turbo');
+  hideVehPick(); post('music:on'); sfx('turbo');
   say(mode === 'board' ? 'Bismillah! SoloTürk göklere yükseliyor!' : 'Bismillah! Yıldırım, SoloTürk oldu!');
   if (!S.solo.flown) { S.solo.flown = 1; save(); }
   updateCamera(0, true);
@@ -2049,12 +2154,18 @@ const guideArrow = new THREE.Group();
   const hd = mesh(new THREE.ConeGeometry(.27, .55, 14), gm, 0, 0, .55); hd.rotation.x = Math.PI / 2; guideArrow.add(hd);
   guideArrow.traverse(o => { o.renderOrder = 9; }); guideArrow.visible = false; scene.add(guideArrow);
 }
+$('goal').addEventListener('pointerdown', e => { e.stopPropagation(); if (goalSayNow) { say(goalSayNow); sfx('click'); } });
 const goalBeam = mesh(new THREE.CylinderGeometry(.55, .55, 60, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: .3, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
 goalBeam.visible = false; scene.add(goalBeam);
-let goalText = '';
+let goalText = '', goalKey = '', goalSay = '', goalSayNow = '', sayAt = 0;
 function updateGuide(t) {
   const G = R && R.goal ? R.goal() : null, txt = G ? '🎯 ' + G.text : '';
   if (txt !== goalText) { goalText = txt; $('goal').textContent = txt; $('goal').style.display = txt ? 'block' : 'none'; }
+  // hedef değişince sesli de söyle (konuşma balonu kapanınca)
+  const key = G ? (G.key || G.text) : '';
+  if (G) goalSayNow = G.say || G.text;
+  if (key !== goalKey) { goalKey = key; if (G) { goalSay = goalSayNow; sayAt = t + 1.2; } }
+  if (goalSay && t >= sayAt && bubbleT <= 0 && !PREVIEW) { say(goalSay); goalSay = ''; }
   const ok = !!(G && G.x !== undefined);
   goalBeam.visible = ok && !player.fly;
   if (!ok) { guideArrow.visible = false; return; }
@@ -2092,8 +2203,8 @@ function toggleVehicle() {
   player.veh = !player.veh;
   if (player.veh) {
     player.vehModel = V.make(); player.vehModel.position.copy(player.pos); player.vehModel.rotation.y = player.yaw;
-    scene.add(player.vehModel); player.model.visible = false; sfx(V.on);
-  } else { scene.remove(player.vehModel); player.vehModel = null; player.model.visible = true; sfx('wrench'); }
+    scene.add(player.vehModel); player.model.visible = false; sfx(V.on); post('music:on');
+  } else { scene.remove(player.vehModel); player.vehModel = null; player.model.visible = true; sfx('wrench'); post('music:stop'); }
   burst(player.pos.x, player.pos.y + 1, player.pos.z, V.color, 16, 3); player.squash = .3;
 }
 // yürüyüş, zıplama, yüzme (uçmuyorken)
@@ -2102,7 +2213,7 @@ function groundStep(dt, t, C) {
   if (input.b) {
     input.b = false;
     if (!act()) {
-      if (C.fly && !player.swim) { if (canFly()) startFlight('transform'); else bubble('Yıldırım', "Önce Hava Üssü'nde SoloTürk'ü tamamla!"); }
+      if (C.fly && !player.swim && !player.veh) { if (!canFly()) bubble('Yıldırım', "Önce Hava Üssü'nde SoloTürk'ü tamamla!"); else showVehPick(); }
       else if (C.vehicle && !player.swim) toggleVehicle();
       else if (player.dashT <= 0) {
         player.dashT = 0.45; sfx('turbo');
@@ -2268,10 +2379,11 @@ function update(dt) {
   flightTick(dt, t);
   updateGuide(t);
   nearest();
-  const icon = player.fly ? '🚀' : near ? near.icon : C.fly ? '✈️' : (C.vehicle ? (player.veh ? C.emoji : C.vehicle.icon) : '💨');
+  const icon = player.fly ? '🚀' : near ? near.icon : C.vehicle ? (player.veh ? C.emoji : C.fly ? '🔄' : C.vehicle.icon) : C.fly ? '✈️' : '💨';
   if ($('bIcon').textContent !== icon) $('bIcon').textContent = icon;
   $('btnB').classList.toggle('talk', !!near);
   if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) $('bubble').style.display = 'none'; }
+  if (pickT > 0) { pickT -= dt; if (pickT <= 0) hideVehPick(); }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none'; }
 }
 function questDoneFor(id) {
@@ -2368,6 +2480,7 @@ function boot(save0) {
   if (S.apricots) { S.apricots.forEach(i => S.items.push('vadi:kayisi:' + i)); delete S.apricots; }
   S.cages = (S.cages || []).map(c => c.includes(':') ? c : 'vadi:' + c);
   if (!REGIONS[S.region]) S.region = 'vadi';
+  post('music:stop');
   S.solo = Object.assign({ met: 0, got: [], ins: [], done: 0, flown: 0, rings: [], kills: 0, seen: 0 }, S.solo || {});
   if (S.region === 'us') S.solo.seen = 1;
   R = REGIONS[S.region];
@@ -2428,6 +2541,10 @@ if (PREVIEW || !window.Vizir) {
       pist: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: DONE, pos: { us: [11, 1.2, -40] } }),
       ucus: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: Object.assign({}, DONE, { flown: 1, rings: [0, 1] }), pos: { us: [-14, 1.2, 18] } }),
       savas: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: Object.assign({}, DONE, { flown: 1, rings: [0, 1, 2, 3, 4, 5, 6, 7], kills: 4 }), pos: { us: [0, 1.2, -20] } }),
+      araba: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: DONE, pos: { us: [-3, 1.2, 22] } }),
+      secim: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: DONE, pos: { us: [-3, 1.2, 22] } }),
+      yon: { coins: 0, honey: [], quests: {} },
+      yon2: Object.assign({}, base, { region: 'peri', quests: { yumurta: 1 }, pos: { peri: [-4, 2, 30] } }),
       menu2: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: Object.assign({}, DONE, { flown: 1, rings: [0, 1, 2], kills: 7 }), pos: { us: [8, 1.2, 28] } }),
     };
     boot(shots[SHOT] || null);
@@ -2450,6 +2567,10 @@ if (PREVIEW || !window.Vizir) {
     if (SHOT === 'gorev') { camYaw = .5; camPitch = .3; camDist = 9; }
     if (SHOT === 'yildirim') { camYaw = .35; camPitch = .1; camDist = 5.6; }
     if (SHOT === 'jet') { camYaw = Math.PI + .55; camPitch = .16; camDist = 5.6; }
+    if (SHOT === 'araba') { toggleVehicle(); camYaw = .8; camPitch = .2; camDist = 7.5; }
+    if (SHOT === 'secim') { showVehPick(); camYaw = .35; camPitch = .12; camDist = 6.5; }
+    if (SHOT === 'yon') { camYaw = .6; camPitch = .3; camDist = 9; }
+    if (SHOT === 'yon2') { camYaw = .2; camPitch = .3; camDist = 10; }
     if (SHOT === 'pist') { camYaw = .21; camPitch = .14; camDist = 15; }
     if (SHOT === 'stick') {
       $('hint').style.display = 'none';

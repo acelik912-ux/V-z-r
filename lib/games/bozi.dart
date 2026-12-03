@@ -54,7 +54,7 @@ class _BoziScreenState extends State<BoziScreen> {
         game.bozi = data;
         game.save();
       case 'music':
-        if (data == 'fly') {
+        if (data == 'on' || data == 'fly') {
           FlyMusic.start();
         } else {
           FlyMusic.stop();
