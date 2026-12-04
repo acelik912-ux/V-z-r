@@ -1759,10 +1759,10 @@ const player = {
   pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, onGround: false, jumps: 0, hearts: 3, hurtT: 0,
   model: null, hat: null, walkT: 0, lastSafe: new THREE.Vector3(), squash: 0, dashT: 0, swim: false, veh: false, vehModel: null, fly: false,
 };
-function setChar(id) {
+function setChar(id, keepMusic = false) {
   if (player.model) scene.remove(player.model);
-  if (player.vehModel) { scene.remove(player.vehModel); player.vehModel = null; post('music:stop'); }
-  player.veh = false; hideVehPick();
+  if (player.vehModel) { scene.remove(player.vehModel); player.vehModel = null; if (!keepMusic) post('music:stop'); }
+  player.veh = false; closeTrans();
   player.model = CHARS[id].make(); scene.add(player.model); S.char = id;
   if (!S.hatOf) S.hatOf = {};
   player.hat = null; setHat(S.hatOf[id] ?? (id === 'bozi' ? (S.hat || 'fes') : 'yok'));
@@ -1870,7 +1870,7 @@ const input = { mx: 0, mz: 0, jump: false, b: false };
 let stickId = null, stickO = null, camId = null, camLast = null;
 let camYaw = Math.PI, camPitch = 0.38, camDist = 8.5;
 function onDown(e) {
-  if (e.target.closest && e.target.closest('#btnA,#btnB,#bubble,#shop,#menu,#menuBtn,#landBtn,#goal,#vehPick')) return;
+  if (e.target.closest && e.target.closest('#btnA,#btnB,#btnT,#trans,#bubble,#shop,#menu,#menuBtn,#landBtn,#goal')) return;
   if (e.clientX < window.innerWidth * 0.5 && stickId === null) {
     stickId = e.pointerId; stickO = { x: e.clientX, y: e.clientY };
     const s = $('stick'); s.style.left = e.clientX + 'px'; s.style.top = e.clientY + 'px'; s.style.display = 'block';
@@ -1963,12 +1963,58 @@ const HINT_WALK = $('hint').textContent, HINT_FLY = '👈 Sola basılı tut ve k
 const lockMark = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.75, 36), new THREE.MeshBasicMaterial({ color: 0xff5252, transparent: true, opacity: .9, depthTest: false, side: THREE.DoubleSide }));
 lockMark.renderOrder = 10; lockMark.visible = false; scene.add(lockMark);
 
-// Yıldırım: B'ye basınca araba mı uçak mı seçilir
-let pickT = 0;
-function showVehPick() { $('vehPick').style.display = 'flex'; pickT = 6; sfx('pop'); say('Araba mı, uçak mı?'); }
-function hideVehPick() { $('vehPick').style.display = 'none'; pickT = 0; }
-$('pickCar').addEventListener('pointerdown', e => { e.stopPropagation(); press($('pickCar')); hideVehPick(); if (!player.veh && !player.fly) toggleVehicle(); });
-$('pickPlane').addEventListener('pointerdown', e => { e.stopPropagation(); press($('pickPlane')); hideVehPick(); if (!player.fly) startFlight('transform'); });
+// ================= Dönüş tuşu: istediğin zaman robota, araca ya da uçağa dönüş =================
+const FORMS = [
+  { col: 'bozi', id: 'bozi', e: '🐻', name: 'Bozi', char: 'bozi', kind: 'walk', say: 'Bozi oldun!' },
+  { col: 'zipzip', id: 'zipzip', e: '🤖', name: 'Zıpzıp', char: 'zipzip', kind: 'walk', say: 'Zıpzıp robot oldun!' },
+  { col: 'zipzip', id: 'scooter', e: '🛵', name: 'Scooter', char: 'zipzip', kind: 'veh', say: 'Zıpzıp scooter oldu!' },
+  { col: 'kartal', id: 'kartal', e: '🦅', name: 'Kartal', char: 'kartal', kind: 'walk', say: 'Kartal robot oldun!' },
+  { col: 'kartal', id: 'itfaiye', e: '🚒', name: 'İtfaiye', char: 'kartal', kind: 'veh', say: 'Kartal itfaiye aracı oldu!' },
+  { col: 'yildirim', id: 'yildirim', e: '🧑‍✈️', name: 'Yıldırım', char: 'yildirim', kind: 'walk', say: 'SoloTürk robotu Yıldırım oldun!' },
+  { col: 'yildirim', id: 'araba', e: '🏎️', name: 'Araba', char: 'yildirim', kind: 'veh', say: 'Yıldırım araba oldu!' },
+  { col: 'yildirim', id: 'ucak', e: '✈️', name: 'SoloTürk', char: 'yildirim', kind: 'fly', say: '' },
+];
+function formNow() { return player.fly ? 'ucak' : player.veh ? (FORMS.find(f => f.char === S.char && f.kind === 'veh') || {}).id : S.char; }
+function charOpen(id) { const c = CHARS[id]; return S.honey.length >= c.need && (!c.cond || c.cond()); }
+function openTrans() {
+  if ($('trans').style.display === 'flex') { closeTrans(); return; }
+  sfx('click');
+  const grid = $('transGrid'), now = formNow(); grid.innerHTML = '';
+  for (const col of ['bozi', 'zipzip', 'kartal', 'yildirim']) {
+    const cd = document.createElement('div'); cd.className = 'tcol';
+    for (const f of FORMS.filter(f => f.col === col)) {
+      const open = charOpen(f.char), c = CHARS[f.char];
+      const d = document.createElement('div'); d.className = 'tt' + (now === f.id ? ' on' : '') + (open ? '' : ' locked');
+      d.innerHTML = '<div class="e">' + (open ? f.e : '🔒') + '</div><b>' + f.name + '</b>' + (open ? '' : '<small>' + (c.cond ? c.lockText : '🍯 ' + c.need) + '</small>');
+      d.addEventListener('pointerdown', ev => { ev.stopPropagation(); chooseForm(f, open); });
+      cd.appendChild(d);
+    }
+    grid.appendChild(cd);
+  }
+  $('trans').style.display = 'flex'; say('Neye dönüşelim?');
+}
+function closeTrans() { $('trans').style.display = 'none'; }
+function chooseForm(f, open) {
+  const c = CHARS[f.char];
+  if (!open) { sfx('wrong'); say(c.lockSay || c.name + ' için ' + c.need + ' bal kavanozu topla!'); return; }
+  closeTrans();
+  if (f.id === formNow()) return;
+  if (f.kind === 'veh' && player.swim) { sfx('wrong'); say('Önce sudan çık!'); return; }
+  if (player.fly) { land(() => applyForm(f)); return; }
+  applyForm(f);
+}
+function applyForm(f) {
+  const wasVeh = player.veh;
+  if (S.char !== f.char) { setChar(f.char, wasVeh && f.kind !== 'walk'); save(); }
+  else if (player.veh && f.kind === 'walk') toggleVehicle();
+  if (f.kind === 'veh') { if (!player.veh) toggleVehicle(); }
+  else if (f.kind === 'fly') { startFlight('transform'); return; }
+  else { burst(player.pos.x, player.pos.y + 1.2, player.pos.z, 0xb388ff, 18, 3); sfx('unlock'); }
+  say(f.say);
+}
+$('btnT').addEventListener('pointerdown', e => { e.stopPropagation(); press($('btnT')); openTrans(); });
+$('transClose').addEventListener('pointerdown', e => { e.stopPropagation(); closeTrans(); });
+$('trans').addEventListener('pointerdown', e => { e.stopPropagation(); if (e.target === $('trans')) closeTrans(); });
 function startFlight(mode) {
   if (F.on || !canFly()) return;
   F.on = true; F.mode = mode; player.fly = true; F.landing = false; F.warned = false;
@@ -1987,12 +2033,12 @@ function startFlight(mode) {
   m.userData.flame.visible = true;
   $('landBtn').style.display = 'flex'; $('aIcon').textContent = '⚡'; $('hint').textContent = HINT_FLY; $('hint').style.display = 'block';
   scene.fog.near = 90; scene.fog.far = 300;
-  hideVehPick(); post('music:on'); sfx('turbo');
+  closeTrans(); post('music:on'); sfx('turbo');
   say(mode === 'board' ? 'Bismillah! SoloTürk göklere yükseliyor!' : 'Bismillah! Yıldırım, SoloTürk oldu!');
   if (!S.solo.flown) { S.solo.flown = 1; save(); }
   updateCamera(0, true);
 }
-function land() {
+function land(after) {
   if (!F.on || F.landing) return;
   F.landing = true; sfx('click'); $('fade').style.opacity = 1;
   setTimeout(() => {
@@ -2009,7 +2055,8 @@ function land() {
     $('landBtn').style.display = 'none'; $('aIcon').textContent = '⬆'; $('hint').textContent = HINT_WALK;
     scene.fog.near = 45; scene.fog.far = 150;
     post('music:stop'); camPitch = .38; camDist = 8.5; camYaw = player.yaw + Math.PI; updateCamera(0, true);
-    $('fade').style.opacity = 0; say('İniş tamam! Aferin pilot.'); hud(); save();
+    $('fade').style.opacity = 0; hud(); save();
+    if (after) after(); else say('İniş tamam! Aferin pilot.');
   }, 450);
 }
 $('landBtn').addEventListener('pointerdown', e => { e.stopPropagation(); press($('landBtn')); land(); });
@@ -2213,7 +2260,7 @@ function groundStep(dt, t, C) {
   if (input.b) {
     input.b = false;
     if (!act()) {
-      if (C.fly && !player.swim && !player.veh) { if (!canFly()) bubble('Yıldırım', "Önce Hava Üssü'nde SoloTürk'ü tamamla!"); else showVehPick(); }
+      if (C.fly && !player.swim && !player.veh) { if (!canFly()) bubble('Yıldırım', "Önce Hava Üssü'nde SoloTürk'ü tamamla!"); else openTrans(); }
       else if (C.vehicle && !player.swim) toggleVehicle();
       else if (player.dashT <= 0) {
         player.dashT = 0.45; sfx('turbo');
@@ -2383,7 +2430,6 @@ function update(dt) {
   if ($('bIcon').textContent !== icon) $('bIcon').textContent = icon;
   $('btnB').classList.toggle('talk', !!near);
   if (bubbleT > 0) { bubbleT -= dt; if (bubbleT <= 0) $('bubble').style.display = 'none'; }
-  if (pickT > 0) { pickT -= dt; if (pickT <= 0) hideVehPick(); }
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $('toast').style.display = 'none'; }
 }
 function questDoneFor(id) {
@@ -2544,6 +2590,7 @@ if (PREVIEW || !window.Vizir) {
       araba: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: DONE, pos: { us: [-3, 1.2, 22] } }),
       secim: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: DONE, pos: { us: [-3, 1.2, 22] } }),
       yon: { coins: 0, honey: [], quests: {} },
+      secim0: Object.assign({}, base, { honey: ['a', 'b', 'c', 'd'] }),
       yon2: Object.assign({}, base, { region: 'peri', quests: { yumurta: 1 }, pos: { peri: [-4, 2, 30] } }),
       menu2: Object.assign({}, base, { region: 'us', char: 'yildirim', solo: Object.assign({}, DONE, { flown: 1, rings: [0, 1, 2], kills: 7 }), pos: { us: [8, 1.2, 28] } }),
     };
@@ -2568,7 +2615,7 @@ if (PREVIEW || !window.Vizir) {
     if (SHOT === 'yildirim') { camYaw = .35; camPitch = .1; camDist = 5.6; }
     if (SHOT === 'jet') { camYaw = Math.PI + .55; camPitch = .16; camDist = 5.6; }
     if (SHOT === 'araba') { toggleVehicle(); camYaw = .8; camPitch = .2; camDist = 7.5; }
-    if (SHOT === 'secim') { showVehPick(); camYaw = .35; camPitch = .12; camDist = 6.5; }
+    if (SHOT === 'secim' || SHOT === 'secim0') { openTrans(); camYaw = .35; camPitch = .12; camDist = 6.5; }
     if (SHOT === 'yon') { camYaw = .6; camPitch = .3; camDist = 9; }
     if (SHOT === 'yon2') { camYaw = .2; camPitch = .3; camDist = 10; }
     if (SHOT === 'pist') { camYaw = .21; camPitch = .14; camDist = 15; }

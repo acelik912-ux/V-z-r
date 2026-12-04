@@ -57,10 +57,20 @@
   #goal { position: fixed; left: 50%; top: 64px; transform: translateX(-50%); max-width: 62vw; background: rgba(255,248,225,.94);
     border: 3px solid #ffb300; border-radius: 16px; padding: 4px 12px; font-weight: 900; font-size: 16px; color: #5d4037;
     box-shadow: 0 2px 6px rgba(0,0,0,.25); display: none; text-align: center; }
-  #vehPick { position: fixed; right: 132px; bottom: 160px; display: none; gap: 14px; }
-  #vehPick .vp { width: 78px; height: 78px; border-radius: 50%; background: #fff8e1; border: 4px solid #ffb300; font-size: 40px;
-    display: flex; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,.35); animation: pulse 1s infinite; transition: transform .08s; }
-  #vehPick .vp.down { transform: scale(.88); }
+  #btnT { right: 37px; bottom: 146px; width: 78px; height: 78px; background: linear-gradient(#ab47bc, #5e35b1); font-size: 32px; flex-direction: column; }
+  #btnT b { font-size: 12px; margin-top: -2px; letter-spacing: .3px; }
+  #trans { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; }
+  #trans .card { background: #fff8e1; border-radius: 24px; padding: 10px 14px 12px; max-height: 94vh; overflow: auto; text-align: center; }
+  #trans h3 { margin: 2px 0 8px; font-size: 20px; color: #4a148c; }
+  #transGrid { display: flex; gap: 12px; align-items: flex-start; justify-content: center; }
+  .tcol { display: flex; flex-direction: column; gap: 8px; }
+  .tt { width: 104px; height: 78px; border-radius: 16px; background: #fff; border: 3px solid #ffe0b2; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,.15); font-size: 13px; color: #4e342e; }
+  .tt .e { font-size: 34px; line-height: 38px; }
+  .tt.on { border-color: #ffb300; background: #fff3c4; box-shadow: 0 0 0 3px #ffca28; }
+  .tt.locked { opacity: .55; filter: grayscale(.8); }
+  .tt small { font-size: 11px; color: #6d4c41; }
+  #transClose { display: inline-block; margin-top: 10px; padding: 6px 18px; border-radius: 14px; background: #ef5350; color: #fff; font-weight: 900; }
   #landBtn { position: fixed; left: 14px; top: 72px; width: 62px; height: 62px; border-radius: 50%; background: #1e88e5; color: #fff;
     display: none; flex-direction: column; align-items: center; justify-content: center; font-size: 26px; font-weight: 900;
     box-shadow: 0 3px 6px rgba(0,0,0,.35); border: 3px solid rgba(255,255,255,.9); transition: transform .08s; }
@@ -77,14 +87,15 @@
   <div class="pill" id="killsPill" style="display:none">✈️ <span id="kills">0</span></div>
 </div>
 <div id="stick"><div id="knob"></div></div>
-<div id="hint">👈 Ekrana basılı tut ve kaydır: yürü · A: zıpla · B: yuvarlan / konuş</div>
+<div id="hint">👈 Basılı tut, kaydır: yürü · A: zıpla · B: konuş · 🔄: dönüş</div>
 <div id="menuBtn">☰</div>
 <div id="region"></div>
 <div class="btn" id="btnB"><small>B</small><span id="bIcon">💨</span></div>
 <div class="btn" id="btnA"><small>A</small><span id="aIcon">⬆</span></div>
 <div id="landBtn">🛬<small>İn</small></div>
 <div id="goal"></div>
-<div id="vehPick"><div class="vp" id="pickCar">🏎️</div><div class="vp" id="pickPlane">✈️</div></div>
+<div class="btn" id="btnT"><span>🔄</span><b>Dönüş</b></div>
+<div id="trans"><div class="card"><h3>🔄 Neye dönüşelim?</h3><div id="transGrid"></div><div id="transClose">✖ Kapat</div></div></div>
 <div id="bubble"></div>
 <div id="toast"></div>
 <div id="shop"><div class="card"><h3>🦊 Fındık'ın Şapka Dükkânı</h3><div id="hats"></div>
